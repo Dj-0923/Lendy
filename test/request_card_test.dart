@@ -6,7 +6,7 @@ import 'package:lendy/theme/app_colors.dart';
 import 'package:lendy/widgets/request_card.dart';
 
 void main() {
-  testWidgets('grouped pending request presents one cancel action', (
+  testWidgets('grouped pending request shows its items without actions', (
     tester,
   ) async {
     final requestDate = DateTime(2026, 11, 26);
@@ -23,8 +23,6 @@ void main() {
           requestDate: requestDate,
         ),
     ];
-    var cancelled = false;
-
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -48,7 +46,6 @@ void main() {
                 status: EquipmentStatus.available,
               ),
             ],
-            onCancel: () => cancelled = true,
           ),
         ),
       ),
@@ -57,10 +54,11 @@ void main() {
     expect(find.text('2 items requested'), findsOneWidget);
     expect(find.text('Projector'), findsOneWidget);
     expect(find.text('Tripod'), findsOneWidget);
-    expect(find.text('Cancel request'), findsOneWidget);
-
-    await tester.tap(find.text('Cancel request'));
-    expect(cancelled, isTrue);
+    expect(
+      find.text('Request date: November 26, 2026 at 12:00 AM'),
+      findsOneWidget,
+    );
+    expect(find.text('Cancel request'), findsNothing);
   });
 
   testWidgets('approved hourly loan shows times and borrowing reminders', (
@@ -182,6 +180,48 @@ void main() {
     );
     expect(find.text('PJ-OY3I'), findsOneWidget);
     expect(find.text('EQ-014'), findsNothing);
+  });
+
+  testWidgets('history card shows request, checkout, and return dates', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: RequestCard(
+            request: BorrowRequestModel(
+              id: 'loan-history',
+              studentOrFacultyId: 'user-1',
+              borrowerName: 'Test User',
+              equipmentId: 'EQ-014',
+              equipmentName: 'Camera',
+              requestedBorrowDate: DateTime(2026, 11, 13),
+              requestedReturnDate: DateTime(2026, 11, 16),
+              requestDate: DateTime(2026, 11, 10, 9, 15),
+              checkedOutDate: DateTime(2026, 11, 13, 10),
+              returnedDate: DateTime(2026, 11, 16),
+              status: RequestStatus.returned,
+            ),
+            equipment: null,
+            showRequestDate: true,
+            showBorrowDates: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Camera'), findsOneWidget);
+    expect(
+      find.text('Request date: November 10, 2026 at 9:15 AM'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Checkout date: November 13, 2026 at 10:00 AM'),
+      findsOneWidget,
+    );
+    expect(find.text('Return date: November 16, 2026'), findsOneWidget);
+    expect(find.text('Check Out'), findsNothing);
+    expect(find.text('Report Return'), findsNothing);
   });
 
   testWidgets('overdue borrowed card is styled red', (tester) async {

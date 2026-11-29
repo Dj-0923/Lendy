@@ -15,6 +15,24 @@ void main() {
     expect(equipmentIdFromQrCode('  EQ-014  '), 'EQ-014');
   });
 
+  test('matches QR codes only to the requested equipment ID', () {
+    expect(
+      qrCodeMatchesEquipment(
+        'https://example.test/item.html?id=EQ-014',
+        'EQ-014',
+      ),
+      isTrue,
+    );
+    expect(
+      qrCodeMatchesEquipment(
+        'https://example.test/item.html?id=EQ-015',
+        'EQ-014',
+      ),
+      isFalse,
+    );
+    expect(qrCodeMatchesEquipment('EQ-014', 'EQ-014'), isTrue);
+  });
+
   test('returns an empty ID for an empty QR payload', () {
     expect(equipmentIdFromQrCode('  '), isEmpty);
   });

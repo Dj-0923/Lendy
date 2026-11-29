@@ -425,7 +425,10 @@ class _MessageScreenState extends State<MessageScreen> {
                                           messages.length - 1 - index;
                                       final data = messages[documentIndex]
                                           .data();
+                                      final isSystem =
+                                          data['senderRole'] == 'system';
                                       final isMine =
+                                          !isSystem &&
                                           data['senderId'] == user?.id;
                                       final timestamp =
                                           data['createdAt'] is Timestamp
@@ -467,10 +470,18 @@ class _MessageScreenState extends State<MessageScreen> {
                                             ),
                                           ],
                                           Align(
-                                            alignment: isMine
+                                            alignment: isSystem
+                                                ? Alignment.center
+                                                : isMine
                                                 ? Alignment.centerRight
                                                 : Alignment.centerLeft,
-                                            child: isMine
+                                            child: isSystem
+                                                ? _systemMessageBubble(
+                                                    context,
+                                                    data,
+                                                    timestamp,
+                                                  )
+                                                : isMine
                                                 ? _messageBubble(
                                                     context,
                                                     data,
@@ -637,6 +648,48 @@ class _MessageScreenState extends State<MessageScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _systemMessageBubble(
+    BuildContext context,
+    Map<String, dynamic> data,
+    Timestamp? timestamp,
+  ) {
+    return Container(
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.82,
+      ),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.fieldBorder.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (timestamp != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'System · ${_formatTime(timestamp)}',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 10,
+                ),
+              ),
+            ),
+          Text(
+            data['text'] as String? ?? '',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

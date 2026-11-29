@@ -53,7 +53,7 @@ StatusStyle requestStatusStyle(RequestStatus status) {
   switch (status) {
     case RequestStatus.pending:
       return const StatusStyle(
-        label: 'pending',
+        label: 'Pending',
         background: Color(0xFFFCEFD9),
         foreground: Color(0xFFB4740E),
       );
@@ -79,7 +79,7 @@ StatusStyle requestStatusStyle(RequestStatus status) {
       );
     case RequestStatus.returnPending:
       return const StatusStyle(
-        label: 'Return verification',
+        label: 'Return Verification Pending',
         background: Color(0xFFE7EFFF),
         foreground: Color(0xFF3B5BDB),
       );

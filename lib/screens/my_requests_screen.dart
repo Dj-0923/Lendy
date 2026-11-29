@@ -9,8 +9,9 @@ import '../theme/app_colors.dart';
 import '../utils/responsive_layout.dart';
 import '../widgets/request_card.dart';
 import '../widgets/app_notice.dart';
+import 'qr_scan_screen.dart';
 
-enum _RequestTab { active, pending, readyToReturn, history }
+enum _RequestTab { pending, approved, borrowed, history }
 
 class MyRequestsScreen extends StatefulWidget {
   final VoidCallback onBackTap;
@@ -22,7 +23,7 @@ class MyRequestsScreen extends StatefulWidget {
 }
 
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
-  _RequestTab _selectedTab = _RequestTab.active;
+  _RequestTab _selectedTab = _RequestTab.pending;
 
   @override
   Widget build(BuildContext context) {
@@ -34,25 +35,56 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     List<BorrowRequestModel> requests;
     List<List<BorrowRequestModel>> pendingGroups = [];
     switch (_selectedTab) {
-      case _RequestTab.active:
-        requests = requestProvider.activeRequests(userId);
-        break;
       case _RequestTab.pending:
-        requests = [];
+        requests = requestProvider.returnVerificationRequests(userId);
         pendingGroups = requestProvider.pendingRequestGroups(userId);
         break;
-      case _RequestTab.readyToReturn:
-        requests = requestProvider.readyToReturnRequests(userId);
+      case _RequestTab.approved:
+        requests = requestProvider.approvedRequests(userId);
+        break;
+      case _RequestTab.borrowed:
+        requests = requestProvider.borrowedRequests(userId);
         break;
       case _RequestTab.history:
-        requests = requestProvider
-            .historyRequests(userId)
-            .where(
-              (request) =>
-                  equipmentProvider.findById(request.equipmentId) != null,
-            )
-            .toList();
+        requests = requestProvider.historyRequests(userId);
         break;
+    }
+
+    final pendingCards = <({DateTime activityDate, Widget card})>[];
+    if (_selectedTab == _RequestTab.pending) {
+      for (final group in pendingGroups) {
+        final equipment = group
+            .map((request) => equipmentProvider.findById(request.equipmentId))
+            .toList();
+        final card = group.length > 1
+            ? GroupedRequestCard(
+                requests: group,
+                equipments: equipment,
+                onCancel: () => _confirmCancelRequest(
+                  group.first,
+                  pendingItemCount: group.length,
+                ),
+              )
+            : RequestCard(
+                request: group.single,
+                equipment: equipment.single,
+                showRequestDate: true,
+                onCancel: () =>
+                    _confirmCancelRequest(group.single, pendingItemCount: 1),
+              );
+        pendingCards.add((activityDate: group.first.activityDate, card: card));
+      }
+      for (final request in requests) {
+        pendingCards.add((
+          activityDate: request.activityDate,
+          card: RequestCard(
+            request: request,
+            equipment: equipmentProvider.findById(request.equipmentId),
+            showBorrowDates: true,
+          ),
+        ));
+      }
+      pendingCards.sort((a, b) => b.activityDate.compareTo(a.activityDate));
     }
 
     return Scaffold(
@@ -93,12 +125,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                       runSpacing: 8,
                       children: [
                         _TabChip(
-                          label: 'Active',
-                          selected: _selectedTab == _RequestTab.active,
-                          onTap: () =>
-                              setState(() => _selectedTab = _RequestTab.active),
-                        ),
-                        _TabChip(
                           label: 'Pending',
                           selected: _selectedTab == _RequestTab.pending,
                           onTap: () => setState(
@@ -106,10 +132,17 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                           ),
                         ),
                         _TabChip(
-                          label: 'Ready to return',
-                          selected: _selectedTab == _RequestTab.readyToReturn,
+                          label: 'Approved',
+                          selected: _selectedTab == _RequestTab.approved,
                           onTap: () => setState(
-                            () => _selectedTab = _RequestTab.readyToReturn,
+                            () => _selectedTab = _RequestTab.approved,
+                          ),
+                        ),
+                        _TabChip(
+                          label: 'Borrowed',
+                          selected: _selectedTab == _RequestTab.borrowed,
+                          onTap: () => setState(
+                            () => _selectedTab = _RequestTab.borrowed,
                           ),
                         ),
                         _TabChip(
@@ -135,34 +168,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                         ),
                       )
                     else if (_selectedTab == _RequestTab.pending)
-                      ...pendingGroups.map((group) {
-                        final equipment = group
-                            .map(
-                              (request) => equipmentProvider.findById(
-                                request.equipmentId,
-                              ),
-                            )
-                            .toList();
-                        if (group.length > 1) {
-                          return GroupedRequestCard(
-                            requests: group,
-                            equipments: equipment,
-                            onCancel: () => _runRequestAction(
-                              () =>
-                                  requestProvider.cancelRequest(group.first.id),
-                            ),
-                          );
-                        }
-                        return RequestCard(
-                          request: group.single,
-                          equipment: equipment.single,
-                          actionLabel: 'Cancel',
-                          onAction: () => _runRequestAction(
-                            () =>
-                                requestProvider.cancelRequest(group.single.id),
-                          ),
-                        );
-                      })
+                      ...pendingCards.map((entry) => entry.card)
                     else
                       ...requests.map((request) {
                         final equipment = equipmentProvider.findById(
@@ -172,18 +178,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                         String? actionLabel;
                         VoidCallback? onAction;
 
-                        if (_selectedTab == _RequestTab.pending) {
-                          actionLabel = 'Cancel';
-                          onAction = () => _runRequestAction(
-                            () => requestProvider.cancelRequest(request.id),
-                          );
-                        } else if (_selectedTab == _RequestTab.active &&
+                        if (_selectedTab == _RequestTab.approved &&
                             request.status == RequestStatus.approved) {
                           actionLabel = 'Check Out';
-                          onAction = () => _runRequestAction(
-                            () => requestProvider.checkOut(request.id),
-                          );
-                        } else if (_selectedTab == _RequestTab.readyToReturn &&
+                          onAction = () => _scanAndCheckOut(request);
+                        } else if (_selectedTab == _RequestTab.borrowed &&
                             request.status == RequestStatus.borrowed) {
                           actionLabel =
                               request.returnVerificationStatus == 'rejected'
@@ -191,15 +190,21 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                               : 'Report Return';
                           onAction = () => _runRequestAction(
                             () => requestProvider.reportReturn(request.id),
+                            onSuccess: () => setState(
+                              () => _selectedTab = _RequestTab.pending,
+                            ),
                           );
                         }
-                        // History and return-pending cards have no action button.
 
                         return RequestCard(
                           request: request,
                           equipment: equipment,
                           actionLabel: actionLabel,
                           onAction: onAction,
+                          showRequestDate: _selectedTab == _RequestTab.approved,
+                          showBorrowDates:
+                              _selectedTab == _RequestTab.borrowed ||
+                              _selectedTab == _RequestTab.history,
                         );
                       }),
                   ],
@@ -212,9 +217,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Future<void> _runRequestAction(Future<void> Function() action) async {
+  Future<void> _runRequestAction(
+    Future<void> Function() action, {
+    VoidCallback? onSuccess,
+  }) async {
     try {
       await action();
+      if (!mounted) return;
+      onSuccess?.call();
     } catch (error) {
       if (!mounted) return;
       AppNotice.show(
@@ -223,6 +233,66 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         type: AppNoticeType.error,
       );
     }
+  }
+
+  Future<void> _confirmCancelRequest(
+    BorrowRequestModel request, {
+    required int pendingItemCount,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancel request?'),
+        content: Text(
+          pendingItemCount > 1
+              ? 'This will cancel all $pendingItemCount pending items in this request.'
+              : 'This request will be cancelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep request'),
+          ),
+          TextButton(
+            key: const Key('confirm-cancel-request'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text(
+              'Cancel request',
+              style: TextStyle(color: AppColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+
+    await _runRequestAction(
+      () => context.read<RequestProvider>().cancelRequest(request.id),
+    );
+  }
+
+  Future<void> _scanAndCheckOut(BorrowRequestModel request) async {
+    final checkedOut = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => QrScanScreen.forCheckout(
+          checkoutRequestId: request.id,
+          checkoutEquipmentId: request.equipmentId,
+        ),
+      ),
+    );
+    if (!mounted || checkedOut != true) return;
+    final equipmentName = request.equipmentName.isNotEmpty
+        ? request.equipmentName
+        : context
+                  .read<EquipmentProvider>()
+                  .findById(request.equipmentId)
+                  ?.name ??
+              'Item';
+    AppNotice.show(
+      context,
+      '$equipmentName checked out successfully.',
+      type: AppNoticeType.success,
+    );
   }
 }
 

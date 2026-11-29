@@ -55,6 +55,7 @@ class NotificationProvider extends ChangeNotifier {
     'rejected',
     'return_rejected',
     'returned',
+    'checkout',
     'due_reminder',
     'due_today',
     'overdue',
@@ -78,7 +79,8 @@ class NotificationProvider extends ChangeNotifier {
   int get unreadAdminChatCount => _notifications
       .where(
         (notification) =>
-            !notification.isRead && notification.type == 'admin_chat_reply',
+            !notification.isRead &&
+            {'admin_chat_reply', 'checkout'}.contains(notification.type),
       )
       .length;
   int get unseenLoanUpdateCount => _notifications
@@ -107,6 +109,7 @@ class NotificationProvider extends ChangeNotifier {
     final activePage = _currentActivePage;
     return switch (type) {
       'admin_chat_reply' => activePage == 'messages',
+      'checkout' => activePage == 'messages' || activePage == 'notifications',
       'assistant_reply' => activePage == 'fabii_chat',
       'approved' ||
       'rejected' ||
@@ -455,13 +458,17 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> markAdminChatNotificationsRead() =>
-      _markNotificationsReadForTypes({'admin_chat_reply'});
+      _markNotificationsReadForTypes({'admin_chat_reply', 'checkout'});
 
   Future<void> markAssistantNotificationsRead() =>
       _markNotificationsReadForTypes({'assistant_reply'});
 
-  Future<void> markNotificationPageSeen() =>
-      _markNotificationsSeenForTypes(_notificationPageTypes);
+  Future<void> markNotificationPageSeen() {
+    final visibleTypes = _currentActivePage == 'loans'
+        ? _notificationPageTypes.difference({'checkout'})
+        : _notificationPageTypes;
+    return _markNotificationsSeenForTypes(visibleTypes);
+  }
 
   Future<void> markNotificationPageRead() =>
       _markNotificationsReadForTypes(_notificationPageTypes);

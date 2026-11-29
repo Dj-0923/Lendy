@@ -96,14 +96,40 @@ void main() {
       type: 'admin_chat_reply',
     );
     notifications.addNotification(
+      'Local Test Borrower successfully checked out the Camera.',
+      type: 'checkout',
+    );
+    notifications.addNotification(
       'Your request was approved.',
       type: 'approved',
     );
 
-    expect(notifications.unreadAdminChatCount, 1);
-    expect(notifications.unseenLoanUpdateCount, 1);
-    expect(notifications.unreadCount, 2);
+    expect(notifications.unreadAdminChatCount, 2);
+    expect(notifications.unseenLoanUpdateCount, 2);
+    expect(notifications.unreadCount, 3);
   });
+
+  test(
+    'checkout notification stays unread until its message or feed is opened',
+    () async {
+      final notifications = NotificationProvider();
+      addTearDown(notifications.dispose);
+      notifications.addNotification(
+        'Test Borrower checked out the Camera.',
+        type: 'checkout',
+      );
+
+      notifications.setActivePage('loans');
+      await notifications.markNotificationPageSeen();
+      expect(notifications.unreadAdminChatCount, 1);
+      expect(notifications.unseenLoanUpdateCount, 1);
+
+      notifications.setActivePage('messages');
+      await notifications.markAdminChatNotificationsRead();
+      expect(notifications.unreadAdminChatCount, 0);
+      expect(notifications.unseenLoanUpdateCount, 0);
+    },
+  );
 
   test(
     'foreground FCM alerts use phone notifications outside matching chat',
@@ -140,6 +166,10 @@ void main() {
       );
 
       notifications.setActivePage('messages');
+      expect(
+        notifications.shouldSuppressForegroundNotification('checkout'),
+        isTrue,
+      );
       incomingMessages.add(
         RemoteMessage(
           messageId: 'admin-chat-1',
@@ -156,6 +186,21 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(phoneNotifications.shown, hasLength(1));
+
+      notifications.setActivePage('home');
+      incomingMessages.add(
+        RemoteMessage(
+          messageId: 'checkout-1',
+          notification: const RemoteNotification(
+            title: 'Item checked out',
+            body: 'The Camera was checked out.',
+          ),
+          data: const {'type': 'checkout', 'notificationId': 'checkout-1'},
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(phoneNotifications.shown, hasLength(2));
+      expect(phoneNotifications.shown.last.title, 'Item checked out');
     },
   );
 
@@ -168,6 +213,10 @@ void main() {
       notifications.addNotification(
         'Admin replied to your chat.',
         type: 'admin_chat_reply',
+      );
+      notifications.addNotification(
+        'Test Borrower successfully checked out the Camera.',
+        type: 'checkout',
       );
       notifications.addNotification(
         'Fabii replied to your chat.',
@@ -184,9 +233,9 @@ void main() {
 
       expect(
         notifications.notificationPageNotifications.map((item) => item.type),
-        containsAll(['approved', 'due_reminder']),
+        containsAll(['checkout', 'approved', 'due_reminder']),
       );
-      expect(notifications.notificationPageNotifications, hasLength(2));
+      expect(notifications.notificationPageNotifications, hasLength(3));
 
       await notifications.markNotificationPageSeen();
       expect(notifications.unseenLoanUpdateCount, 0);
@@ -196,7 +245,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(notifications.unreadCount, 4);
+      expect(notifications.unreadCount, 5);
 
       await notifications.markNotificationPageRead();
       expect(notifications.unreadAdminChatCount, 1);
@@ -214,6 +263,10 @@ void main() {
       type: 'admin_chat_reply',
     );
     notifications.addNotification(
+      'Test Borrower checked out the Camera.',
+      type: 'checkout',
+    );
+    notifications.addNotification(
       'Fabii replied to your chat.',
       type: 'assistant_reply',
     );
@@ -224,8 +277,8 @@ void main() {
 
     await notifications.markAssistantNotificationsRead();
 
-    expect(notifications.unreadAdminChatCount, 1);
-    expect(notifications.unseenLoanUpdateCount, 1);
+    expect(notifications.unreadAdminChatCount, 2);
+    expect(notifications.unseenLoanUpdateCount, 2);
 
     await notifications.markAdminChatNotificationsRead();
     expect(notifications.unreadAdminChatCount, 0);

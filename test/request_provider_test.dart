@@ -13,6 +13,39 @@ void main() {
     requests = RequestProvider(equipment);
   });
 
+  test('cancelling a grouped request cancels only its pending items', () async {
+    const userId = 'partially-approved-group';
+    await requests.submitGroupRequest(
+      userId: userId,
+      borrowerName: 'Test User',
+      equipment: [
+        EquipmentModel(
+          id: 'group-item-1',
+          name: 'Camera',
+          category: EquipmentCategory.camera,
+          location: 'AV Storage',
+          status: EquipmentStatus.available,
+        ),
+        EquipmentModel(
+          id: 'group-item-2',
+          name: 'Tripod',
+          category: EquipmentCategory.accessories,
+          location: 'AV Storage',
+          status: EquipmentStatus.available,
+        ),
+      ],
+      borrowDate: DateTime.now(),
+      returnDate: DateTime.now().add(const Duration(days: 2)),
+    );
+    final pendingGroup = requests.pendingRequestGroups(userId).single;
+    final approvedRequest = pendingGroup.last..status = RequestStatus.approved;
+
+    await requests.cancelRequest(pendingGroup.first.id);
+
+    expect(pendingGroup.first.status, RequestStatus.cancelled);
+    expect(approvedRequest.status, RequestStatus.approved);
+  });
+
   tearDown(() {
     requests.dispose();
   });
@@ -289,7 +322,7 @@ void main() {
   });
 
   test(
-    'active, ready-to-return, and history requests stay separate',
+    'pending, approved, borrowed, and history requests stay separate',
     () async {
       const userId = 'history-user';
       final requestIds = <String>[];
@@ -316,19 +349,25 @@ void main() {
         ..status = RequestStatus.borrowed
         ..returnVerificationStatus = 'rejected';
 
-      expect(requests.historyRequests(userId).map((request) => request.id), [
-        requestIds[1],
-        requestIds[3],
-        requestIds[4],
-      ]);
-      expect(requests.activeRequests(userId).map((request) => request.id), [
-        requestIds[0],
-        requestIds[5],
-      ]);
       expect(
-        requests.readyToReturnRequests(userId).map((request) => request.id),
-        [requestIds[2], requestIds[6]],
+        requests.approvedRequests(userId).map((request) => request.id),
+        unorderedEquals([requestIds[0]]),
       );
+      expect(
+        requests.borrowedRequests(userId).map((request) => request.id),
+        unorderedEquals([requestIds[2], requestIds[6]]),
+      );
+      expect(
+        requests
+            .returnVerificationRequests(userId)
+            .map((request) => request.id),
+        unorderedEquals([requestIds[5]]),
+      );
+      expect(
+        requests.historyRequests(userId).map((request) => request.id),
+        unorderedEquals([requestIds[1], requestIds[3], requestIds[4]]),
+      );
+      expect(requests.pendingRequests(userId), isEmpty);
     },
   );
 }

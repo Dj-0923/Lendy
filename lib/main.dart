@@ -24,18 +24,39 @@ import 'utils/responsive_layout.dart';
 
 final GlobalKey<NavigatorState> _rootNavigatorKey = GlobalKey<NavigatorState>();
 final _phoneNotificationService = PhoneNotificationService();
+const bool _useFirebaseEmulators = bool.fromEnvironment(
+  'USE_FIREBASE_EMULATORS',
+);
+
+String _firebaseEmulatorHost() {
+  const configuredHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
+  if (configuredHost.isNotEmpty) return configuredHost;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return '10.0.2.2';
+  }
+  return '127.0.0.1';
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  if (_useFirebaseEmulators) {
+    final host = _firebaseEmulatorHost();
+    firebase_auth.FirebaseAuth.instance.useAuthEmulator(host, 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+  }
   await _phoneNotificationService.initialize(isWeb: kIsWeb);
-  final firebaseUser = firebase_auth.FirebaseAuth.instance.currentUser;
+  final auth = firebase_auth.FirebaseAuth.instance;
+  if (_useFirebaseEmulators && auth.currentUser != null) {
+    await auth.signOut();
+  }
+  final firebaseUser = auth.currentUser;
   final showWelcome = await FirstLaunchStore.takeWelcomePage(
     hasExistingAccount: firebaseUser != null,
   );
   if (firebaseUser != null &&
       !await SessionPreferenceStore.shouldKeepSignedIn()) {
-    await firebase_auth.FirebaseAuth.instance.signOut();
+    await auth.signOut();
   }
   runApp(SmartClassroomApp(showWelcome: showWelcome));
 }
@@ -101,7 +122,7 @@ class SmartClassroomApp extends StatelessWidget {
         ChangeNotifierProxyProvider<AuthProvider, NotificationProvider>(
           create: (_) => NotificationProvider(
             firestore: authProvider == null ? FirebaseFirestore.instance : null,
-            messaging: authProvider == null && !kIsWeb
+            messaging: authProvider == null && !kIsWeb && !_useFirebaseEmulators
                 ? FirebaseMessaging.instance
                 : null,
             phoneNotifications: authProvider == null && !kIsWeb

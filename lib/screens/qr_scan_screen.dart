@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../models/equipment_model.dart';
 import '../providers/equipment_provider.dart';
+import '../providers/request_provider.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/status_style.dart';
@@ -15,12 +16,25 @@ import '../widgets/app_notice.dart';
 import '../widgets/status_badge.dart';
 import 'request_form_screen.dart';
 
-enum _ScanState { ready, scanning, complete }
+enum _ScanState { ready, scanning, checkingOut, complete }
 
 /// Camera-based QR scanner. Scans an equipment QR code, looks up the item,
 /// and shows its tag and details so the user can submit a borrow request.
 class QrScanScreen extends StatefulWidget {
-  const QrScanScreen({super.key});
+  const QrScanScreen({super.key})
+    : checkoutRequestId = null,
+      checkoutEquipmentId = null;
+
+  const QrScanScreen.forCheckout({
+    super.key,
+    required this.checkoutRequestId,
+    required this.checkoutEquipmentId,
+  });
+
+  final String? checkoutRequestId;
+  final String? checkoutEquipmentId;
+
+  bool get isCheckout => checkoutRequestId != null;
 
   @override
   State<QrScanScreen> createState() => _QrScanScreenState();
@@ -76,6 +90,46 @@ class _QrScanScreenState extends State<QrScanScreen> {
       return;
     }
 
+    if (widget.isCheckout) {
+      if (!qrCodeMatchesEquipment(code, widget.checkoutEquipmentId!)) {
+        final requestedEquipment = context.read<EquipmentProvider>().findById(
+          widget.checkoutEquipmentId!,
+        );
+        AppNotice.show(
+          context,
+          'That is a different item. Scan ${requestedEquipment?.name ?? 'the approved item'}'
+          '${requestedEquipment == null ? '' : ' (${requestedEquipment.displayTag})'} to check out.',
+          type: AppNoticeType.error,
+        );
+        setState(() {
+          _capturedImage = null;
+          _state = _ScanState.ready;
+        });
+        return;
+      }
+
+      try {
+        setState(() => _state = _ScanState.checkingOut);
+        await context.read<RequestProvider>().checkOut(
+          widget.checkoutRequestId!,
+        );
+        if (!mounted) return;
+        Navigator.pop(context, true);
+      } catch (error) {
+        if (!mounted) return;
+        setState(() {
+          _capturedImage = null;
+          _state = _ScanState.ready;
+        });
+        AppNotice.show(
+          context,
+          'Could not check out this item: $error',
+          type: AppNoticeType.error,
+        );
+      }
+      return;
+    }
+
     setState(() {
       _scannedEquipment = equipment;
       _state = _ScanState.complete;
@@ -92,6 +146,11 @@ class _QrScanScreenState extends State<QrScanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final checkoutEquipment = widget.isCheckout
+        ? context.watch<EquipmentProvider>().findById(
+            widget.checkoutEquipmentId!,
+          )
+        : null;
     return Scaffold(
       backgroundColor: AppColors.primary,
       body: SafeArea(
@@ -149,6 +208,7 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: IconButton(
+                      key: const Key('qr-scan-back'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
                     ),
@@ -189,9 +249,15 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   Expanded(child: Center(child: cameraView)),
                   SizedBox(height: compact ? 4 : 12),
                   Text(
-                    _state == _ScanState.ready
-                        ? 'Ready to scan'
-                        : 'Scanning...',
+                    switch (_state) {
+                      _ScanState.ready =>
+                        widget.isCheckout
+                            ? 'Scan the approved item to check out'
+                            : 'Ready to scan',
+                      _ScanState.scanning => 'Scanning...',
+                      _ScanState.checkingOut => 'Checking out...',
+                      _ScanState.complete => 'Scan complete',
+                    },
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -200,7 +266,13 @@ class _QrScanScreenState extends State<QrScanScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    _state == _ScanState.ready ? '' : 'Please hold steady',
+                    _state == _ScanState.ready && widget.isCheckout
+                        ? checkoutEquipment == null
+                              ? ''
+                              : '${checkoutEquipment.name} · ${checkoutEquipment.displayTag}'
+                        : _state == _ScanState.scanning
+                        ? 'Please hold steady'
+                        : '',
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 12.5,

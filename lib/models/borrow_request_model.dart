@@ -19,7 +19,7 @@ extension RequestStatusX on RequestStatus {
   String get label {
     switch (this) {
       case RequestStatus.pending:
-        return 'pending';
+        return 'Pending';
       case RequestStatus.approved:
         return 'Approved';
       case RequestStatus.rejected:
@@ -27,7 +27,7 @@ extension RequestStatusX on RequestStatus {
       case RequestStatus.borrowed:
         return 'Borrowed';
       case RequestStatus.returnPending:
-        return 'Return verification';
+        return 'Return Verification Pending';
       case RequestStatus.returned:
         return 'Returned';
       case RequestStatus.cancelled:
@@ -44,6 +44,7 @@ class BorrowRequestModel {
   final String studentOrFacultyId; // the logged-in user's id
   final String borrowerName;
   final String equipmentId;
+  final String equipmentName;
   final String? requestGroupId;
   final DateTime requestedBorrowDate;
   final DateTime requestedReturnDate;
@@ -65,6 +66,7 @@ class BorrowRequestModel {
     required this.studentOrFacultyId,
     required this.borrowerName,
     required this.equipmentId,
+    this.equipmentName = '',
     this.requestGroupId,
     required this.requestedBorrowDate,
     required this.requestedReturnDate,

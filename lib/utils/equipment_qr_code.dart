@@ -7,3 +7,6 @@ String equipmentIdFromQrCode(String code) {
   if (id == null || id.trim().isEmpty) return value;
   return id.trim();
 }
+
+bool qrCodeMatchesEquipment(String code, String equipmentId) =>
+    equipmentIdFromQrCode(code) == equipmentId;

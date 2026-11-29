@@ -94,23 +94,36 @@ class RequestProvider extends ChangeNotifier {
         request.status == RequestStatus.pending,
   );
 
+  List<BorrowRequestModel> approvedRequests(String userId) => _sortedByActivity(
+    requestsForUser(
+      userId,
+    ).where((r) => r.status == RequestStatus.approved).toList(),
+  );
+
+  List<BorrowRequestModel> borrowedRequests(String userId) => _sortedByActivity(
+    requestsForUser(
+      userId,
+    ).where((r) => r.status == RequestStatus.borrowed).toList(),
+  );
+
+  List<BorrowRequestModel> returnVerificationRequests(String userId) =>
+      _sortedByActivity(
+        requestsForUser(
+          userId,
+        ).where((r) => r.status == RequestStatus.returnPending).toList(),
+      );
+
   List<BorrowRequestModel> activeRequests(String userId) =>
-      requestsForUser(userId)
-          .where(
-            (r) =>
-                r.status == RequestStatus.approved ||
-                r.status == RequestStatus.returnPending,
-          )
-          .toList();
+      approvedRequests(userId);
 
   List<BorrowRequestModel> readyToReturnRequests(String userId) =>
-      requestsForUser(
-        userId,
-      ).where((r) => r.status == RequestStatus.borrowed).toList();
+      borrowedRequests(userId);
 
-  List<BorrowRequestModel> pendingRequests(String userId) => requestsForUser(
-    userId,
-  ).where((r) => r.status == RequestStatus.pending).toList();
+  List<BorrowRequestModel> pendingRequests(String userId) =>
+      requestsForUser(
+          userId,
+        ).where((r) => r.status == RequestStatus.pending).toList()
+        ..sort((a, b) => b.requestDate.compareTo(a.requestDate));
 
   List<List<BorrowRequestModel>> pendingRequestGroups(String userId) {
     final groups = <String, List<BorrowRequestModel>>{};
@@ -122,15 +135,20 @@ class RequestProvider extends ChangeNotifier {
       ..sort((a, b) => b.first.requestDate.compareTo(a.first.requestDate));
   }
 
-  List<BorrowRequestModel> historyRequests(String userId) =>
-      requestsForUser(userId)
-          .where(
-            (r) =>
-                r.status == RequestStatus.rejected ||
-                r.status == RequestStatus.returned ||
-                r.status == RequestStatus.cancelled,
-          )
-          .toList();
+  List<BorrowRequestModel> historyRequests(String userId) => _sortedByActivity(
+    requestsForUser(userId)
+        .where(
+          (r) =>
+              r.status == RequestStatus.rejected ||
+              r.status == RequestStatus.returned ||
+              r.status == RequestStatus.cancelled,
+        )
+        .toList(),
+  );
+
+  List<BorrowRequestModel> _sortedByActivity(
+    List<BorrowRequestModel> requests,
+  ) => requests..sort((a, b) => b.activityDate.compareTo(a.activityDate));
 
   int rejectedReturnCount(String userId) => requestsForUser(userId)
       .where(
@@ -261,6 +279,7 @@ class RequestProvider extends ChangeNotifier {
             studentOrFacultyId: userId,
             borrowerName: borrowerName,
             equipmentId: equipmentId,
+            equipmentName: equipmentName,
             requestedBorrowDate: borrowDate,
             requestedReturnDate: returnDate,
             durationType: durationType,
@@ -278,6 +297,7 @@ class RequestProvider extends ChangeNotifier {
         'borrowerUid': userId,
         'equipmentId': equipmentId,
         'name': equipmentName,
+        'requestedAt': now.millisecondsSinceEpoch,
         'borrower': borrowerName,
         'start': _dateOnly(borrowDate),
         'end': _dateOnly(returnDate),
@@ -294,6 +314,7 @@ class RequestProvider extends ChangeNotifier {
           studentOrFacultyId: userId,
           borrowerName: borrowerName,
           equipmentId: equipmentId,
+          equipmentName: equipmentName,
           requestedBorrowDate: borrowDate,
           requestedReturnDate: returnDate,
           durationType: durationType,
@@ -360,6 +381,7 @@ class RequestProvider extends ChangeNotifier {
               studentOrFacultyId: userId,
               borrowerName: borrowerName,
               equipmentId: item.id,
+              equipmentName: item.name,
               requestGroupId: groupId,
               requestedBorrowDate: borrowDate,
               requestedReturnDate: returnDate,
@@ -384,6 +406,7 @@ class RequestProvider extends ChangeNotifier {
           'borrowerUid': userId,
           'equipmentId': item.id,
           'name': item.name,
+          'requestedAt': now.millisecondsSinceEpoch,
           'borrower': borrowerName,
           'start': _dateOnly(borrowDate),
           'end': _dateOnly(returnDate),
@@ -407,6 +430,7 @@ class RequestProvider extends ChangeNotifier {
             studentOrFacultyId: userId,
             borrowerName: borrowerName,
             equipmentId: item.id,
+            equipmentName: item.name,
             requestGroupId: groupId,
             requestedBorrowDate: borrowDate,
             requestedReturnDate: returnDate,
@@ -445,14 +469,15 @@ class RequestProvider extends ChangeNotifier {
 
   Future<void> cancelRequest(String requestId) async {
     final request = _requests.firstWhere((r) => r.id == requestId);
+    if (request.status != RequestStatus.pending) {
+      throw StateError('This request is no longer pending.');
+    }
     final group = request.requestGroupId == null
         ? [request]
         : _requests
               .where((r) => r.requestGroupId == request.requestGroupId)
+              .where((r) => r.status == RequestStatus.pending)
               .toList();
-    if (group.any((r) => r.status != RequestStatus.pending)) {
-      throw StateError('This request is no longer pending.');
-    }
 
     if (_firestore != null) {
       final batch = _firestore.batch();
@@ -518,19 +543,20 @@ class RequestProvider extends ChangeNotifier {
       studentOrFacultyId: data['borrowerUid'] as String,
       borrowerName: data['borrower'] as String? ?? '',
       equipmentId: data['equipmentId'] as String,
+      equipmentName: data['name'] as String? ?? '',
       requestGroupId: data['requestGroupId'] as String?,
       requestedBorrowDate: _loanDateTime(data, 'startAt', 'start'),
       requestedReturnDate: _loanDateTime(data, 'endAt', 'end'),
       durationType: durationType,
-      requestDate: DateTime.fromMillisecondsSinceEpoch(
-        data['updatedAt'] as int? ?? 0,
-      ),
+      requestDate:
+          _dateTimeFromFirestore(data['requestedAt']) ??
+          _dateTimeFromFirestore(data['createdAt']) ??
+          _dateTimeFromFirestore(data['updatedAt']) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
       activityDate: DateTime.fromMillisecondsSinceEpoch(
         data['updatedAt'] as int? ?? 0,
       ),
-      checkedOutDate: data['checkedOutAt'] is int
-          ? DateTime.fromMillisecondsSinceEpoch(data['checkedOutAt'] as int)
-          : null,
+      checkedOutDate: _dateTimeFromFirestore(data['checkedOutAt']),
       returnedDate: data['returnedOn'] is String
           ? DateTime.tryParse(data['returnedOn'] as String)
           : null,

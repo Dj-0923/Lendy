@@ -7,7 +7,7 @@ import '../utils/date_utils.dart';
 import '../utils/status_style.dart';
 import 'status_badge.dart';
 
-/// Card shown in the My Requests list (Active / Pending / History tabs).
+/// Card shown in the My Requests list.
 /// [actionLabel] and [onAction] are optional — pass null to hide the button
 /// (used for History tab items, which are read-only).
 class RequestCard extends StatelessWidget {
@@ -15,6 +15,9 @@ class RequestCard extends StatelessWidget {
   final EquipmentModel? equipment;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final VoidCallback? onCancel;
+  final bool showRequestDate;
+  final bool showBorrowDates;
 
   const RequestCard({
     super.key,
@@ -22,11 +25,18 @@ class RequestCard extends StatelessWidget {
     required this.equipment,
     this.actionLabel,
     this.onAction,
+    this.onCancel,
+    this.showRequestDate = false,
+    this.showBorrowDates = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final name = equipment?.name ?? 'Unknown equipment';
+    final name =
+        equipment?.name ??
+        (request.equipmentName.isNotEmpty
+            ? request.equipmentName
+            : 'Unknown equipment');
     final location = equipment?.location ?? '';
     final tag = equipment?.displayTag ?? 'Tag unavailable';
     final today = DateUtils.dateOnly(DateTime.now());
@@ -119,6 +129,32 @@ class RequestCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (showRequestDate || showBorrowDates) ...[
+            const SizedBox(height: 8),
+            if (showRequestDate)
+              _DateDetail(
+                label: 'Request date',
+                value: formatFullDateTime(request.requestDate),
+              ),
+            if (showBorrowDates) ...[
+              _DateDetail(
+                label: 'Checkout date',
+                value: request.checkedOutDate == null
+                    ? 'Not checked out'
+                    : formatFullDateTime(request.checkedOutDate!),
+              ),
+              _DateDetail(
+                label: request.status == RequestStatus.returned
+                    ? 'Return date'
+                    : 'Expected return',
+                value: request.returnedDate != null
+                    ? formatFullDate(request.returnedDate!)
+                    : request.durationType == BorrowDurationType.hours
+                    ? formatFullDateTime(request.requestedReturnDate)
+                    : formatFullDate(request.requestedReturnDate),
+              ),
+            ],
+          ],
           if (showLoanReminder)
             Container(
               key: const Key('loan-policy-reminder'),
@@ -226,7 +262,47 @@ class RequestCard extends StatelessWidget {
               ),
             ),
           ],
+          if (onCancel != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              key: const Key('request-cancel-button'),
+              width: double.infinity,
+              height: 42,
+              child: OutlinedButton(
+                onPressed: onCancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: const BorderSide(color: AppColors.danger),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Cancel request',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _DateDetail extends StatelessWidget {
+  const _DateDetail({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Text(
+        '$label: $value',
+        style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
       ),
     );
   }
@@ -237,12 +313,12 @@ class GroupedRequestCard extends StatelessWidget {
     super.key,
     required this.requests,
     required this.equipments,
-    required this.onCancel,
+    this.onCancel,
   });
 
   final List<BorrowRequestModel> requests;
   final List<EquipmentModel?> equipments;
-  final VoidCallback onCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +357,10 @@ class GroupedRequestCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      equipments[index]?.name ?? 'Unknown equipment',
+                      equipments[index]?.name ??
+                          (requests[index].equipmentName.isNotEmpty
+                              ? requests[index].equipmentName
+                              : 'Unknown equipment'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -304,30 +383,40 @@ class GroupedRequestCard extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
+          const SizedBox(height: 6),
+          Text(
+            'Request date: ${formatFullDateTime(request.requestDate)}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
+          ),
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerRight,
             child: StatusBadge(style: requestStatusStyle(request.status)),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: OutlinedButton(
-              onPressed: onCancel,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.danger,
-                side: const BorderSide(color: AppColors.danger),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+          if (onCancel != null) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: OutlinedButton(
+                onPressed: onCancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: const BorderSide(color: AppColors.danger),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Cancel request',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
-              child: const Text(
-                'Cancel request',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
             ),
-          ),
+          ],
         ],
       ),
     );
