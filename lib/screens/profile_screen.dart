@@ -22,8 +22,9 @@ import 'settings_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   final VoidCallback? onBack;
+  final ScrollController? scrollController;
 
-  const ProfileScreen({super.key, this.onBack});
+  const ProfileScreen({super.key, this.onBack, this.scrollController});
 
   String _initial(String fullName) {
     final name = fullName.trim();
@@ -129,6 +130,8 @@ class ProfileScreen extends StatelessWidget {
           Expanded(
             child: ResponsiveContent(
               child: ListView(
+                key: const Key('profile-scroll-view'),
+                controller: scrollController,
                 padding: const EdgeInsets.all(20),
                 children: [
                   // Avatar + name + email + role badge

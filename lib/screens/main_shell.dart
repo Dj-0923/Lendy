@@ -30,8 +30,13 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   int _previousTabIndex = 0;
   int _browseRefreshCount = 0;
+  int _browseScrollResetToken = 0;
   DateTime? _lastBackPress;
   bool _hasOpenedMessages = false;
+  late final List<ScrollController> _tabScrollControllers = List.generate(
+    _notificationsTabIndex + 1,
+    (_) => ScrollController(),
+  );
 
   static const int _homeTabIndex = 0;
   static const int _loansTabIndex = 1;
@@ -60,6 +65,7 @@ class _MainShellState extends State<MainShell> {
   }
 
   void _goToTab(int index) {
+    final changedTab = _currentIndex != index;
     if (index == _loansTabIndex || index == _notificationsTabIndex) {
       unawaited(
         context.read<NotificationProvider?>()?.markNotificationPageSeen() ??
@@ -76,12 +82,21 @@ class _MainShellState extends State<MainShell> {
       );
     }
     setState(() {
+      if (changedTab && index == _homeTabIndex) {
+        _browseScrollResetToken++;
+      }
       if (_currentIndex != _notificationsTabIndex) {
         _previousTabIndex = _currentIndex;
       }
       _currentIndex = index;
       _lastBackPress = null;
     });
+    if (changedTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final controller = _tabScrollControllers[index];
+        if (mounted && controller.hasClients) controller.jumpTo(0);
+      });
+    }
     _updateNotificationPage();
   }
 
@@ -139,6 +154,14 @@ class _MainShellState extends State<MainShell> {
   }
 
   @override
+  void dispose() {
+    for (final controller in _tabScrollControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final userId = context.watch<AuthProvider?>()?.currentUser?.id ?? '';
     final notificationProvider = context.watch<NotificationProvider?>();
@@ -151,6 +174,7 @@ class _MainShellState extends State<MainShell> {
     final screens = [
       BrowseScreen(
         key: ValueKey(_browseRefreshCount),
+        scrollResetToken: _browseScrollResetToken,
         onProfileTap: () => _goToTab(_profileTabIndex),
         onNotificationTap: _openNotifications,
       ),
@@ -164,9 +188,19 @@ class _MainShellState extends State<MainShell> {
               ),
             )
           : const SizedBox.shrink(),
-      ProfileScreen(onBack: () => _goToTab(_homeTabIndex)),
+      ProfileScreen(
+        onBack: () => _goToTab(_homeTabIndex),
+        scrollController: _tabScrollControllers[_profileTabIndex],
+      ),
       NotificationScreen(onBackTap: () => _goToTab(_homeTabIndex)),
     ];
+    final tabScreens = List<Widget>.generate(
+      screens.length,
+      (index) => PrimaryScrollController(
+        controller: _tabScrollControllers[index],
+        child: screens[index],
+      ),
+    );
 
     final isOnProfileTab = _currentIndex == _profileTabIndex;
     final isOnNotificationsTab = _currentIndex == _notificationsTabIndex;
@@ -241,12 +275,12 @@ class _MainShellState extends State<MainShell> {
                   Expanded(
                     child: IndexedStack(
                       index: _currentIndex,
-                      children: screens,
+                      children: tabScreens,
                     ),
                   ),
                 ],
               )
-            : IndexedStack(index: _currentIndex, children: screens),
+            : IndexedStack(index: _currentIndex, children: tabScreens),
         // Notifications are opened from the dashboard header instead of the
         // bottom navigation.
         floatingActionButton:

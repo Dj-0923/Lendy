@@ -194,6 +194,11 @@ class BorrowerAssistantConversationStore {
       final startedAt = DateTime.fromMillisecondsSinceEpoch(
         decoded['startedAt'] as int,
       );
+      if ((now ?? DateTime.now()).difference(startedAt) >=
+          const Duration(hours: 24)) {
+        await _remove(preferences, key);
+        return null;
+      }
       final messages = <BorrowerAssistantConversationMessage>[];
       for (final rawMessage in decoded['messages'] as List) {
         if (rawMessage is! Map<String, dynamic>) {

@@ -53,6 +53,7 @@ class NotificationProvider extends ChangeNotifier {
   static const Set<String> _notificationPageTypes = {
     'approved',
     'rejected',
+    'reservation_cancelled',
     'return_rejected',
     'returned',
     'checkout',
@@ -113,6 +114,7 @@ class NotificationProvider extends ChangeNotifier {
       'assistant_reply' => activePage == 'fabii_chat',
       'approved' ||
       'rejected' ||
+      'reservation_cancelled' ||
       'return_rejected' ||
       'returned' ||
       'due_reminder' ||

@@ -93,6 +93,9 @@ void main() {
     );
 
     expect(find.text('Nov 13 · 9:00 AM – Nov 13 · 10:30 AM'), findsOneWidget);
+    expect(find.byKey(const Key('loan-policy-reminder')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('loan-policy-reminder')));
+    await tester.pumpAndSettle();
     expect(find.text('Do not take borrowed items home.'), findsOneWidget);
     expect(
       find.text(

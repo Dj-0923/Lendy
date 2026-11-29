@@ -1,4 +1,6 @@
 // lib/widgets/request_card.dart
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import '../models/borrow_request_model.dart';
 import '../models/equipment_model.dart';
@@ -29,6 +31,34 @@ class RequestCard extends StatelessWidget {
     this.showRequestDate = false,
     this.showBorrowDates = false,
   });
+
+  void _showLoanReminders(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('loan-reminders-dialog'),
+        title: const Text('Loan reminders'),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Do not take borrowed items home.'),
+            SizedBox(height: 8),
+            Text(
+              'Borrowers are responsible for repair or replacement costs '
+              'for lost or damaged items.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -74,118 +104,118 @@ class RequestCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _RequestItemImage(
+                key: const Key('request-card-item-image'),
+                imageBytes: equipment?.imageBytes,
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                tag,
-                key: const Key('request-card-equipment-tag'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              Text(
-                borrowPeriod,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              if (location.isNotEmpty)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.location_on,
-                      size: 14,
-                      color: AppColors.primaryLight,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        if (showLoanReminder)
+                          IconButton(
+                            key: const Key('loan-policy-reminder'),
+                            tooltip: 'Loan reminders',
+                            onPressed: () => _showLoanReminders(context),
+                            icon: const Icon(
+                              Icons.info_outline_rounded,
+                              color: AppColors.primaryLight,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 32,
+                              height: 32,
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(width: 3),
+                    const SizedBox(height: 2),
                     Text(
-                      location,
+                      tag,
+                      key: const Key('request-card-equipment-tag'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,
                         color: AppColors.textSecondary,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Text(
+                      borrowPeriod,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    if (location.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on,
+                            size: 14,
+                            color: AppColors.primaryLight,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (showRequestDate || showBorrowDates) ...[
+                      const SizedBox(height: 8),
+                      if (showRequestDate)
+                        _DateDetail(
+                          label: 'Request date',
+                          value: formatFullDateTime(request.requestDate),
+                        ),
+                      if (showBorrowDates) ...[
+                        _DateDetail(
+                          label: 'Checkout date',
+                          value: request.checkedOutDate == null
+                              ? 'Not checked out'
+                              : formatFullDateTime(request.checkedOutDate!),
+                        ),
+                        _DateDetail(
+                          label: request.status == RequestStatus.returned
+                              ? 'Return date'
+                              : 'Expected return',
+                          value: request.returnedDate != null
+                              ? formatFullDate(request.returnedDate!)
+                              : request.durationType == BorrowDurationType.hours
+                              ? formatFullDateTime(request.requestedReturnDate)
+                              : formatFullDate(request.requestedReturnDate),
+                        ),
+                      ],
+                    ],
                   ],
                 ),
+              ),
             ],
           ),
-          if (showRequestDate || showBorrowDates) ...[
-            const SizedBox(height: 8),
-            if (showRequestDate)
-              _DateDetail(
-                label: 'Request date',
-                value: formatFullDateTime(request.requestDate),
-              ),
-            if (showBorrowDates) ...[
-              _DateDetail(
-                label: 'Checkout date',
-                value: request.checkedOutDate == null
-                    ? 'Not checked out'
-                    : formatFullDateTime(request.checkedOutDate!),
-              ),
-              _DateDetail(
-                label: request.status == RequestStatus.returned
-                    ? 'Return date'
-                    : 'Expected return',
-                value: request.returnedDate != null
-                    ? formatFullDate(request.returnedDate!)
-                    : request.durationType == BorrowDurationType.hours
-                    ? formatFullDateTime(request.requestedReturnDate)
-                    : formatFullDate(request.requestedReturnDate),
-              ),
-            ],
-          ],
-          if (showLoanReminder)
-            Container(
-              key: const Key('loan-policy-reminder'),
-              width: double.infinity,
-              margin: const EdgeInsets.only(top: 10),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF8E7),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFF0E1B7)),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Loan reminders',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text('Do not take borrowed items home.'),
-                  SizedBox(height: 2),
-                  Text(
-                    'Borrowers are responsible for repair or replacement '
-                    'costs for lost or damaged items.',
-                  ),
-                ],
-              ),
-            ),
           if (request.status == RequestStatus.returnPending) ...[
             const SizedBox(height: 8),
             const Text(
@@ -290,6 +320,54 @@ class RequestCard extends StatelessWidget {
   }
 }
 
+class _RequestItemImage extends StatelessWidget {
+  const _RequestItemImage({
+    super.key,
+    required this.imageBytes,
+    this.width = 82,
+    this.height = 96,
+    this.borderRadius = 10,
+  });
+
+  final Uint8List? imageBytes;
+  final double width;
+  final double height;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: ColoredBox(
+        color: const Color(0xFFF2F6F6),
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: imageBytes == null
+              ? const Center(
+                  child: Icon(
+                    Icons.inventory_2_outlined,
+                    size: 30,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              : Image.memory(
+                  imageBytes!,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Center(
+                    child: Icon(
+                      Icons.inventory_2_outlined,
+                      size: 30,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DateDetail extends StatelessWidget {
   const _DateDetail({required this.label, required this.value});
 
@@ -355,6 +433,13 @@ class GroupedRequestCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 children: [
+                  _RequestItemImage(
+                    imageBytes: equipments[index]?.imageBytes,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 8,
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       equipments[index]?.name ??

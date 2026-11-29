@@ -7,6 +7,31 @@ import '../models/borrow_request_model.dart';
 import '../models/equipment_model.dart';
 import 'equipment_provider.dart';
 
+String _formatCheckoutDate(DateTime date) {
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  final hour = date.hour == 0
+      ? 12
+      : date.hour > 12
+      ? date.hour - 12
+      : date.hour;
+  final minute = date.minute.toString().padLeft(2, '0');
+  final period = date.hour >= 12 ? 'PM' : 'AM';
+  return '${months[date.month - 1]} ${date.day}, ${date.year} at $hour:$minute $period';
+}
+
 /// Streams borrower requests from the same Firestore collection used by admin.
 class RequestProvider extends ChangeNotifier {
   RequestProvider(this._equipmentProvider, {FirebaseFirestore? firestore})
@@ -451,10 +476,43 @@ class RequestProvider extends ChangeNotifier {
     final now = DateTime.now();
 
     if (_firestore != null) {
-      await _firestore.collection('loans').doc(requestId).update({
+      final batch = _firestore.batch();
+      batch.update(_firestore.collection('loans').doc(requestId), {
         'checkedOutAt': now.millisecondsSinceEpoch,
         'updatedAt': now.millisecondsSinceEpoch,
       });
+
+      final chatRef = _firestore
+          .collection('chats')
+          .doc(request.studentOrFacultyId);
+      final messageRef = chatRef
+          .collection('messages')
+          .doc('checkout_$requestId');
+      final borrowerName = request.borrowerName.trim().isNotEmpty
+          ? request.borrowerName.trim()
+          : 'Borrower';
+      final itemName = request.equipmentName.trim().isNotEmpty
+          ? request.equipmentName.trim()
+          : 'requested item';
+      final text =
+          '$borrowerName successfully checked out the $itemName on ${_formatCheckoutDate(now)}.';
+
+      batch.set(chatRef, {
+        'userId': request.studentOrFacultyId,
+        'userName': borrowerName,
+        'lastMessage': text,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'lastSenderId': 'system',
+        'lastSenderRole': 'system',
+      }, SetOptions(merge: true));
+      batch.set(messageRef, {
+        'senderId': 'system',
+        'senderName': 'Lendy',
+        'senderRole': 'system',
+        'text': text,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
     } else {
       request.status = RequestStatus.borrowed;
       request.checkedOutDate = now;

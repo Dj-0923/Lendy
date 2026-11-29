@@ -22,12 +22,14 @@ class BrowseScreen extends StatefulWidget {
   final VoidCallback? onProfileTap;
   final VoidCallback? onNotificationTap;
   final BorrowerAssistantService? assistantService;
+  final int scrollResetToken;
 
   const BrowseScreen({
     super.key,
     this.onProfileTap,
     this.onNotificationTap,
     this.assistantService,
+    this.scrollResetToken = 0,
   });
 
   @override
@@ -39,7 +41,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   static const _compactHeroMaxWidth = 480.0;
   static const _homeHeroReferenceWidth = 773.0;
   static const _assistantButtonSize = 64.0;
-  static const _assistantButtonBottomOffset = 20.0;
+  static const _assistantButtonBottomOffset = 72.0;
   static const _browseContentBottomPadding = 16.0;
 
   final _searchController = TextEditingController();
@@ -53,6 +55,17 @@ class _BrowseScreenState extends State<BrowseScreen> {
   void initState() {
     super.initState();
     _browseScrollController.addListener(_handleBrowseScroll);
+  }
+
+  @override
+  void didUpdateWidget(covariant BrowseScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.scrollResetToken == oldWidget.scrollResetToken) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _browseScrollController.hasClients) {
+        _browseScrollController.jumpTo(0);
+      }
+    });
   }
 
   @override
@@ -626,9 +639,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
                                             shadowColor: Colors.black
                                                 .withValues(alpha: 0.14),
                                             padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8,
+                                              horizontal: 8,
                                             ),
-                                                minimumSize: const Size(0, 36),
+                                            minimumSize: const Size(0, 36),
                                             tapTargetSize: MaterialTapTargetSize
                                                 .shrinkWrap,
                                             side: BorderSide.none,

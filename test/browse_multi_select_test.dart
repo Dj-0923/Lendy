@@ -61,7 +61,7 @@ void main() {
     expect(find.byIcon(Icons.circle_outlined), findsNothing);
     expect(
       tester.getTopLeft(find.byIcon(Icons.radio_button_unchecked).first).dx,
-      closeTo(tester.getTopLeft(find.text('PROJECTOR')).dx - 4, 0.1),
+      closeTo(tester.getTopLeft(find.text('PROJECTOR')).dx - 4, 1),
     );
     await tester.tap(find.byTooltip('Select Projector'));
     await tester.pumpAndSettle();

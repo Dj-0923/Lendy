@@ -19,9 +19,10 @@ void main() {
   Future<void> pumpMainShell(
     WidgetTester tester, {
     UserModel? currentUser,
+    List<EquipmentModel> initialEquipment = const [],
   }) async {
     auth = AuthProvider.forTesting(currentUser: currentUser);
-    equipment = EquipmentProvider();
+    equipment = EquipmentProvider(initialEquipment: initialEquipment);
     requests = RequestProvider(equipment);
     notifications = NotificationProvider();
 
@@ -174,6 +175,79 @@ void main() {
     );
     expect(find.text('All Categories'), findsOneWidget);
     expect(find.text('Any Availability'), findsOneWidget);
+  });
+
+  testWidgets('returning to Home resets its scroll position', (tester) async {
+    await pumpMainShell(
+      tester,
+      initialEquipment: List.generate(
+        16,
+        (index) => EquipmentModel(
+          id: 'EQ-$index',
+          name: 'Equipment item $index',
+          category: EquipmentCategory.accessories,
+          location: 'Storage',
+          status: EquipmentStatus.available,
+        ),
+      ),
+    );
+
+    final homeScroll = find.descendant(
+      of: find.byKey(const Key('browse-scroll-view')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.drag(homeScroll, const Offset(0, -1800));
+    await tester.pumpAndSettle();
+    var scrollable = tester.state<ScrollableState>(homeScroll);
+    expect(scrollable.position.pixels, greaterThan(0));
+
+    await tester.tap(find.text('Loans').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('loans-back')));
+    await tester.pumpAndSettle();
+
+    scrollable = tester.state<ScrollableState>(homeScroll);
+    expect(scrollable.position.pixels, 0);
+  });
+
+  testWidgets('returning to Profile resets its scroll position', (
+    tester,
+  ) async {
+    await pumpMainShell(
+      tester,
+      currentUser: UserModel(
+        id: 'profile-scroll-user',
+        fullName: 'Profile Scroll User',
+        email: 'profile@example.com',
+        role: UserRole.student,
+        idNumber: '12345678',
+      ),
+    );
+
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+    final profileScroll = find.descendant(
+      of: find.byKey(const Key('profile-scroll-view')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.drag(profileScroll, const Offset(0, -1200));
+    await tester.pumpAndSettle();
+    var scrollable = tester.state<ScrollableState>(profileScroll);
+    expect(scrollable.position.pixels, greaterThan(0));
+
+    await tester.tap(find.byIcon(Icons.arrow_back).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+
+    scrollable = tester.state<ScrollableState>(profileScroll);
+    expect(scrollable.position.pixels, 0);
   });
 
   testWidgets('Loans shows a badge for unread loan updates', (tester) async {
