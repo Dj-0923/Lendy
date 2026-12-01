@@ -22,8 +22,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lendy/main.dart';
 import 'package:lendy/providers/auth_provider.dart';
+import 'package:lendy/screens/login_screen.dart';
 
 void main() {
+  test('login route does not animate into or out of the screen', () {
+    final route = loginPageRoute();
+
+    expect(route.transitionDuration, Duration.zero);
+    expect(route.reverseTransitionDuration, Duration.zero);
+  });
+
   testWidgets('app starts successfully', (WidgetTester tester) async {
     await tester.pumpWidget(
       SmartClassroomApp(

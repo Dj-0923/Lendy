@@ -11,19 +11,45 @@ import '../widgets/request_card.dart';
 import '../widgets/app_notice.dart';
 import 'qr_scan_screen.dart';
 
-enum _RequestTab { pending, approved, borrowed, history }
-
 class MyRequestsScreen extends StatefulWidget {
   final VoidCallback onBackTap;
+  final bool isVisible;
 
-  const MyRequestsScreen({super.key, required this.onBackTap});
+  const MyRequestsScreen({
+    super.key,
+    required this.onBackTap,
+    this.isVisible = true,
+  });
 
   @override
   State<MyRequestsScreen> createState() => _MyRequestsScreenState();
 }
 
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
-  _RequestTab _selectedTab = _RequestTab.pending;
+  LoanRequestTab _selectedTab = LoanRequestTab.pending;
+
+  @override
+  void didUpdateWidget(covariant MyRequestsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible && !widget.isVisible) {
+      final tab = _selectedTab;
+      _selectedTab = LoanRequestTab.pending;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _markTabRead(tab);
+      });
+    }
+  }
+
+  void _markTabRead(LoanRequestTab tab) {
+    final userId = context.read<AuthProvider>().currentUser?.id ?? '';
+    context.read<RequestProvider>().markRequestTabSeen(userId, tab);
+  }
+
+  void _visitTab(LoanRequestTab tab) {
+    if (tab == _selectedTab) return;
+    _markTabRead(_selectedTab);
+    setState(() => _selectedTab = tab);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,27 +57,30 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     final requestProvider = context.watch<RequestProvider>();
     final equipmentProvider = context.watch<EquipmentProvider>();
     final userId = auth.currentUser?.id ?? '';
-
+    final returnVerificationRequests = requestProvider
+        .returnVerificationRequests(userId);
+    final approvedRequests = requestProvider.approvedRequests(userId);
+    final borrowedRequests = requestProvider.borrowedRequests(userId);
+    final historyRequests = requestProvider.historyRequests(userId);
     List<BorrowRequestModel> requests;
     List<List<BorrowRequestModel>> pendingGroups = [];
     switch (_selectedTab) {
-      case _RequestTab.pending:
-        requests = requestProvider.returnVerificationRequests(userId);
+      case LoanRequestTab.pending:
+        requests = returnVerificationRequests;
         pendingGroups = requestProvider.pendingRequestGroups(userId);
         break;
-      case _RequestTab.approved:
-        requests = requestProvider.approvedRequests(userId);
+      case LoanRequestTab.approved:
+        requests = approvedRequests;
         break;
-      case _RequestTab.borrowed:
-        requests = requestProvider.borrowedRequests(userId);
+      case LoanRequestTab.borrowed:
+        requests = borrowedRequests;
         break;
-      case _RequestTab.history:
-        requests = requestProvider.historyRequests(userId);
+      case LoanRequestTab.history:
+        requests = historyRequests;
         break;
     }
-
     final pendingCards = <({DateTime activityDate, Widget card})>[];
-    if (_selectedTab == _RequestTab.pending) {
+    if (_selectedTab == LoanRequestTab.pending) {
       for (final group in pendingGroups) {
         final equipment = group
             .map((request) => equipmentProvider.findById(request.equipmentId))
@@ -60,6 +89,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             ? GroupedRequestCard(
                 requests: group,
                 equipments: equipment,
+                isUnread: group.any(
+                  (request) => requestProvider.isUnreadRequest(
+                    userId,
+                    LoanRequestTab.pending,
+                    request,
+                  ),
+                ),
                 onCancel: () => _confirmCancelRequest(
                   group.first,
                   pendingItemCount: group.length,
@@ -68,6 +104,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             : RequestCard(
                 request: group.single,
                 equipment: equipment.single,
+                isUnread: requestProvider.isUnreadRequest(
+                  userId,
+                  LoanRequestTab.pending,
+                  group.single,
+                ),
                 showRequestDate: true,
                 onCancel: () =>
                     _confirmCancelRequest(group.single, pendingItemCount: 1),
@@ -80,6 +121,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           card: RequestCard(
             request: request,
             equipment: equipmentProvider.findById(request.equipmentId),
+            isUnread: requestProvider.isUnreadRequest(
+              userId,
+              LoanRequestTab.pending,
+              request,
+            ),
             showBorrowDates: true,
           ),
         ));
@@ -126,31 +172,39 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                       children: [
                         _TabChip(
                           label: 'Pending',
-                          selected: _selectedTab == _RequestTab.pending,
-                          onTap: () => setState(
-                            () => _selectedTab = _RequestTab.pending,
+                          badgeCount: requestProvider.unreadRequestCount(
+                            userId,
+                            LoanRequestTab.pending,
                           ),
+                          selected: _selectedTab == LoanRequestTab.pending,
+                          onTap: () => _visitTab(LoanRequestTab.pending),
                         ),
                         _TabChip(
                           label: 'Approved',
-                          selected: _selectedTab == _RequestTab.approved,
-                          onTap: () => setState(
-                            () => _selectedTab = _RequestTab.approved,
+                          badgeCount: requestProvider.unreadRequestCount(
+                            userId,
+                            LoanRequestTab.approved,
                           ),
+                          selected: _selectedTab == LoanRequestTab.approved,
+                          onTap: () => _visitTab(LoanRequestTab.approved),
                         ),
                         _TabChip(
                           label: 'Borrowed',
-                          selected: _selectedTab == _RequestTab.borrowed,
-                          onTap: () => setState(
-                            () => _selectedTab = _RequestTab.borrowed,
+                          badgeCount: requestProvider.unreadRequestCount(
+                            userId,
+                            LoanRequestTab.borrowed,
                           ),
+                          selected: _selectedTab == LoanRequestTab.borrowed,
+                          onTap: () => _visitTab(LoanRequestTab.borrowed),
                         ),
                         _TabChip(
                           label: 'History',
-                          selected: _selectedTab == _RequestTab.history,
-                          onTap: () => setState(
-                            () => _selectedTab = _RequestTab.history,
+                          badgeCount: requestProvider.unreadRequestCount(
+                            userId,
+                            LoanRequestTab.history,
                           ),
+                          selected: _selectedTab == LoanRequestTab.history,
+                          onTap: () => _visitTab(LoanRequestTab.history),
                         ),
                       ],
                     ),
@@ -167,7 +221,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                           ),
                         ),
                       )
-                    else if (_selectedTab == _RequestTab.pending)
+                    else if (_selectedTab == LoanRequestTab.pending)
                       ...pendingCards.map((entry) => entry.card)
                     else
                       ...requests.map((request) {
@@ -178,22 +232,17 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                         String? actionLabel;
                         VoidCallback? onAction;
 
-                        if (_selectedTab == _RequestTab.approved &&
+                        if (_selectedTab == LoanRequestTab.approved &&
                             request.status == RequestStatus.approved) {
                           actionLabel = 'Check Out';
                           onAction = () => _scanAndCheckOut(request);
-                        } else if (_selectedTab == _RequestTab.borrowed &&
+                        } else if (_selectedTab == LoanRequestTab.borrowed &&
                             request.status == RequestStatus.borrowed) {
                           actionLabel =
                               request.returnVerificationStatus == 'rejected'
                               ? 'Request Return Again'
                               : 'Report Return';
-                          onAction = () => _runRequestAction(
-                            () => requestProvider.reportReturn(request.id),
-                            onSuccess: () => setState(
-                              () => _selectedTab = _RequestTab.pending,
-                            ),
-                          );
+                          onAction = () => _reportReturn(request);
                         }
 
                         return RequestCard(
@@ -201,10 +250,16 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                           equipment: equipment,
                           actionLabel: actionLabel,
                           onAction: onAction,
-                          showRequestDate: _selectedTab == _RequestTab.approved,
+                          isUnread: requestProvider.isUnreadRequest(
+                            userId,
+                            _selectedTab,
+                            request,
+                          ),
+                          showRequestDate:
+                              _selectedTab == LoanRequestTab.approved,
                           showBorrowDates:
-                              _selectedTab == _RequestTab.borrowed ||
-                              _selectedTab == _RequestTab.history,
+                              _selectedTab == LoanRequestTab.borrowed ||
+                              _selectedTab == LoanRequestTab.history,
                         );
                       }),
                   ],
@@ -214,6 +269,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _reportReturn(BorrowRequestModel request) async {
+    _markTabRead(LoanRequestTab.borrowed);
+    await _runRequestAction(
+      () => context.read<RequestProvider>().reportReturn(request.id),
+      onSuccess: () => setState(() => _selectedTab = LoanRequestTab.pending),
     );
   }
 
@@ -333,35 +396,82 @@ class _LoansHeader extends StatelessWidget {
 /// Pill-style selector chip used to switch between loan tabs.
 class _TabChip extends StatelessWidget {
   final String label;
+  final int badgeCount;
   final bool selected;
   final VoidCallback onTap;
 
   const _TabChip({
     required this.label,
+    required this.badgeCount,
     required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primaryLight : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? AppColors.primaryLight : AppColors.fieldBorder,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: badgeCount > 0 ? '$label, $badgeCount new requests' : label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          key: Key('loans-tab-chip-${label.toLowerCase()}'),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primaryLight : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? AppColors.primaryLight : AppColors.fieldBorder,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: selected ? Colors.white : AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              if (badgeCount > 0)
+                Positioned(
+                  top: -19,
+                  right: -16,
+                  child: Container(
+                    key: Key(
+                      'loans-tab-badge-container-${label.toLowerCase()}',
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: const BoxDecoration(
+                      color: Colors.redAccent,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      key: Key('loans-tab-badge-${label.toLowerCase()}'),
+                      badgeCount > 9 ? '9+' : '$badgeCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

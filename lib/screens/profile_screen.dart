@@ -304,8 +304,8 @@ class ProfileScreen extends StatelessWidget {
                             Expanded(
                               child: _StatBox(
                                 value:
-                                    '${requestProvider.dueSoonCount(user.id)}',
-                                label: 'Due soon',
+                                    '${requestProvider.overdueCount(user.id)}',
+                                label: 'Overdue',
                                 color: AppColors.danger,
                               ),
                             ),

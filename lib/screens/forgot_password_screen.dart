@@ -1,4 +1,6 @@
 // lib/screens/forgot_password_screen.dart
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
@@ -17,11 +19,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
   bool _isLoading = false;
 
-  // Colours come straight from the design, so they stay local to this screen.
-  static const Color _teal = Color(0xFF16847D);
-  static const Color _body = Color(0xFF687572);
-  static const Color _label = Color(0xFF1E302D);
-  static const Color _fieldLine = Color(0xFFD7DEDC);
+  static const Color _teal = Color(0xFF1F7F74);
+  static const Color _body = Color(0xFF667573);
+  static const Color _label = Color(0xFF1A1A1A);
+  static const Color _page = Color(0xFFF6FAF9);
+  static const Color _halo = Color(0xFFE5F3F0);
+  static const Color _info = Color(0xFFE4F3F0);
+  static const Color _fieldLine = Color(0xFFD5D9DD);
 
   @override
   void dispose() {
@@ -53,7 +57,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       return;
     }
 
-    _showMessage('Reset link sent! Please check your email.', AppNoticeType.success);
+    _showMessage(
+      'Reset link sent! Please check your email.',
+      AppNoticeType.success,
+    );
     Navigator.pop(context); // back to Login
   }
 
@@ -64,426 +71,366 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final padding = constraints.maxWidth < 360 ? 24.0 : 32.0;
-            final headerHeight = (constraints.maxWidth * .65).clamp(
-              220.0,
-              285.0,
-            );
+      backgroundColor: _page,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            top: -132,
+            right: -130,
+            child: _BackgroundCircle(size: 302, color: _halo),
+          ),
+          SafeArea(
+            bottom: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final scale = (constraints.maxWidth / 390)
+                    .clamp(.82, 1.0)
+                    .toDouble();
+                final heroTop = (constraints.maxHeight * .132)
+                    .clamp(72.0, 108.0)
+                    .toDouble();
+                final horizontalPadding = (constraints.maxWidth * .072)
+                    .clamp(24.0, 49.0)
+                    .toDouble();
 
-            return SingleChildScrollView(
-              child: Form(
-                key: _formKey,
-                child: Column(
+                return Stack(
                   children: [
-                    _Header(height: headerHeight),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(padding, 32, padding, 28),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            'Forgot password',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _teal,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w900,
-                            ),
+                    Positioned.fill(
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'No worries! Enter the email address associated with\n'
-                            'your account and we’ll send you a link to reset\n'
-                            'your password.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _body,
-                              fontSize: 13,
-                              height: 1.42,
-                            ),
-                          ),
-                          const SizedBox(height: 31),
-                          const Text(
-                            'Email Address',
-                            style: TextStyle(
-                              color: _label,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _handleSendReset(),
-                            validator: _validateEmail,
-                            decoration: InputDecoration(
-                              hintText: 'e.g. username@gmail.com',
-                              hintStyle: const TextStyle(color: _body),
-                              prefixIcon: const Icon(
-                                Icons.mail_outline_rounded,
-                                color: _teal,
-                              ),
-                              filled: true,
-                              fillColor: Colors.white,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 17,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(color: _fieldLine),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(
-                                  color: _teal,
-                                  width: 1.5,
-                                ),
-                              ),
-                              errorBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(
-                                  color: Colors.redAccent,
-                                ),
-                              ),
-                              focusedErrorBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(7),
-                                borderSide: const BorderSide(
-                                  color: Colors.redAccent,
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 25),
-                          SizedBox(
-                            height: 52,
-                            child: FilledButton.icon(
-                              onPressed: _handleSendReset,
-                              icon: _isLoading
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation(
-                                          Colors.white,
-                                        ),
-                                      ),
-                                    )
-                                  : const Icon(Icons.send_outlined),
-                              label: Text(
-                                _isLoading ? 'Sending...' : 'Send Reset Email',
-                              ),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: _teal,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(7),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 29),
-                          const Row(
-                            children: [
-                              Expanded(child: Divider()),
-                              Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 17),
-                                child: Text('OR'),
-                              ),
-                              Expanded(child: Divider()),
-                            ],
-                          ),
-                          const SizedBox(height: 25),
-                          // The icon and its text size to their own content and
-                          // are centred as one group, instead of the text being
-                          // stretched to the full column width.
-                          const Center(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _InfoLockIcon(),
-                                SizedBox(width: 12),
-                                Flexible(
-                                  child: Padding(
-                                    padding: EdgeInsets.only(top: 4),
+                          child: IntrinsicHeight(
+                            child: Form(
+                              key: _formKey,
+                              child: Column(
+                                children: [
+                                  SizedBox(height: heroTop),
+                                  _HeroArtwork(scale: scale),
+                                  SizedBox(height: 32 * scale),
+                                  Text(
+                                    'Forgot password?',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _label,
+                                      fontSize: 32 * scale,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  SizedBox(height: 10 * scale),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 30 * scale,
+                                    ),
                                     child: Text(
-                                      'Make sure to use the email associated\n'
-                                      'with your account.',
+                                      'Enter the email linked to your account and\n'
+                                      'we’ll email you a reset link.',
+                                      textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: _body,
-                                        fontSize: 12.5,
-                                        height: 1.4,
+                                        fontSize: 15 * scale,
+                                        height: 1.45,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                  SizedBox(height: 34 * scale),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: horizontalPadding,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        const Text(
+                                          'Email address',
+                                          style: TextStyle(
+                                            color: _label,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        TextFormField(
+                                          key: const Key(
+                                            'forgot-password-email',
+                                          ),
+                                          controller: _emailController,
+                                          keyboardType:
+                                              TextInputType.emailAddress,
+                                          textInputAction: TextInputAction.done,
+                                          onFieldSubmitted: (_) =>
+                                              _handleSendReset(),
+                                          validator: _validateEmail,
+                                          style: const TextStyle(
+                                            color: _label,
+                                            fontSize: 14,
+                                          ),
+                                          decoration: InputDecoration(
+                                            isDense: true,
+                                            hintText: 'you@example.com',
+                                            hintStyle: const TextStyle(
+                                              color: _body,
+                                              fontSize: 14,
+                                            ),
+                                            prefixIcon: const Icon(
+                                              Icons.mail_outline_rounded,
+                                              color: _teal,
+                                              size: 18,
+                                            ),
+                                            prefixIconConstraints:
+                                                const BoxConstraints(
+                                                  minWidth: 40,
+                                                ),
+                                            constraints: const BoxConstraints(
+                                              minHeight: 54,
+                                            ),
+                                            filled: true,
+                                            fillColor: Colors.white,
+                                            contentPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 18,
+                                                ),
+                                            helperText: ' ',
+                                            helperStyle: const TextStyle(
+                                              fontSize: 11,
+                                              height: 1.2,
+                                            ),
+                                            errorStyle: TextStyle(
+                                              fontSize: 11,
+                                              height: 1.2,
+                                              color: Colors.red.shade700,
+                                            ),
+                                            errorMaxLines: 1,
+                                            helperMaxLines: 1,
+                                            enabledBorder: _emailBorder(
+                                              _fieldLine,
+                                            ),
+                                            focusedBorder: _emailBorder(
+                                              _teal,
+                                              1.5,
+                                            ),
+                                            errorBorder: _emailBorder(
+                                              Colors.red.shade700,
+                                            ),
+                                            focusedErrorBorder: _emailBorder(
+                                              Colors.red.shade700,
+                                              1.5,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 20),
+                                        SizedBox(
+                                          height: 54,
+                                          child: FilledButton(
+                                            key: const Key(
+                                              'forgot-password-send-button',
+                                            ),
+                                            onPressed: _isLoading
+                                                ? null
+                                                : _handleSendReset,
+                                            style: FilledButton.styleFrom(
+                                              backgroundColor: _teal,
+                                              foregroundColor: Colors.white,
+                                              elevation: 0,
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                  ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                            ),
+                                            child: _isLoading
+                                                ? const SizedBox(
+                                                    width: 18,
+                                                    height: 18,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: Colors.white,
+                                                        ),
+                                                  )
+                                                : const Center(
+                                                    child: Text(
+                                                      'Send reset link',
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: TextStyle(
+                                                        fontSize: 14,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(height: 20 * scale),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: horizontalPadding,
+                                    ),
+                                    child: Container(
+                                      key: const Key(
+                                        'forgot-password-security-note',
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 17,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: _info,
+                                        borderRadius: BorderRadius.circular(18),
+                                      ),
+                                      child: const Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.verified_user_outlined,
+                                            color: _teal,
+                                            size: 15,
+                                          ),
+                                          SizedBox(width: 12),
+                                          Expanded(
+                                            child: Text(
+                                              'Use the email linked to your account. '
+                                              'The link expires soon for your security.',
+                                              style: TextStyle(
+                                                color: _body,
+                                                fontSize: 12.5,
+                                                height: 1.4,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: 16,
+                                      bottom: 24,
+                                    ),
+                                    child: Wrap(
+                                      alignment: WrapAlignment.center,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        const Text(
+                                          'Remembered it? ',
+                                          style: TextStyle(
+                                            color: _body,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        GestureDetector(
+                                          onTap: () => Navigator.pop(context),
+                                          child: const Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              vertical: 4,
+                                            ),
+                                            child: Text(
+                                              'Back to sign in',
+                                              style: TextStyle(
+                                                color: _label,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 32,
+                      left: 24,
+                      child: IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 48,
+                          height: 48,
+                        ),
+                        icon: const Icon(Icons.arrow_back, color: _label),
                       ),
                     ),
                   ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({required this.height});
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: height,
-    child: Stack(
-      alignment: Alignment.center,
-      clipBehavior: Clip.none,
-      children: [
-        ClipPath(
-          clipper: _WaveClipper(),
-          child: Container(
-            height: height,
-            color: const Color(0xFF0C4D49),
-            child: const Stack(
-              children: [
-                Positioned(
-                  left: -82,
-                  top: 148,
-                  child: _BackgroundCircle(
-                    size: 180,
-                    color: Color(0xFF2A716B),
-                    outline: 1.5,
-                  ),
-                ),
-                // right circle
-                Positioned(
-                  right: -82,
-                  top: 168,
-                  child: _BackgroundCircle(
-                    size: 240,
-                    color: Color(0xFF2A716B),
-                    outline: 1.5,
-                  ),
-                ),
-                // ring - top right
-                Positioned(
-                  right: -182,
-                  top: -126,
-                  child: _BackgroundCircle(
-                    size: 286,
-                    color: Color(0xFF347771),
-                    ringWidth: 70,
-                    outline: 3,
-                  ),
-                ),
-              ],
+                );
+              },
             ),
           ),
-        ),
-        Positioned(
-          left: 8,
-          top: 0,
-          child: IconButton(
-            onPressed: () => Navigator.pop(context),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
-          ),
-        ),
-
-        // Login's dot grid, verbatim. A centred 4x4 grid only reaches ~51pt
-        // from its middle, so a 128pt circle (radius 64) would hide all 16
-        // dots. Sinking it so its lower half sits behind the circle instead:
-        // the circle's top edge is 44 + 128 = 172pt up, and half the 84pt grid
-        // is 42, so bottom: 130 leaves the top half of the diamond showing
-        // above the circle.
-        const Positioned(
-          left: 0,
-          right: -40,
-          bottom: 110,
-          child: Center(child: _DotGrid()),
-        ),
-
-        // IMAGE PLACEHOLDER: replace _HeroLockPlaceholder with the
-        // circular lock-icon image once the asset is available. Sits fully
-        // inside the green rather than hanging over the content below.
-        const Positioned(bottom: 44, child: _HeroLockPlaceholder()),
-      ],
-    ),
-  );
-}
-
-class _HeroLockPlaceholder extends StatelessWidget {
-  const _HeroLockPlaceholder();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 128,
-    height: 128,
-    decoration: BoxDecoration(
-      color: Colors.white,
-      shape: BoxShape.circle,
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: .14),
-          blurRadius: 12,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    ),
-    child: const Icon(
-      Icons.lock_outline_rounded,
-      color: Color(0xFF14746E),
-      size: 86,
-    ),
-  );
-}
-
-class _DotGrid extends StatelessWidget {
-  const _DotGrid();
-
-  /// Verbatim copy of the login header's dot grid: 4x4, 14pt dots on a 21pt
-  /// pitch, rotated 45 degrees.
-  @override
-  Widget build(BuildContext context) {
-    return Transform.rotate(
-      angle: 0.785398, // 45 degrees in radians
-      child: Column(
-        children: List.generate(4, (row) {
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(4, (col) {
-              return Padding(
-                padding: const EdgeInsets.all(3.5),
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.2),
-                  ),
-                ),
-              );
-            }),
-          );
-        }),
+        ],
       ),
     );
   }
+
+  static OutlineInputBorder _emailBorder(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: color, width: width),
+      );
 }
 
-class _InfoLockIcon extends StatelessWidget {
-  const _InfoLockIcon();
+class _HeroArtwork extends StatelessWidget {
+  const _HeroArtwork({required this.scale});
+
+  final double scale;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 32,
-    height: 32,
+    width: 148 * scale,
+    height: 148 * scale,
     decoration: const BoxDecoration(
-      color: Color(0xFFDCEFEB),
+      color: _ForgotPasswordScreenState._halo,
       shape: BoxShape.circle,
     ),
-    child: const Icon(
-      Icons.lock_outline_rounded,
-      color: Color(0xFF16847D),
-      size: 17,
+    alignment: Alignment.center,
+    child: Container(
+      width: 76 * scale,
+      height: 76 * scale,
+      decoration: BoxDecoration(
+        color: _ForgotPasswordScreenState._teal,
+        borderRadius: BorderRadius.circular(20 * scale),
+      ),
+      alignment: Alignment.center,
+      child: Transform.rotate(
+        angle: -math.pi / 4,
+        child: Icon(Icons.send_outlined, color: Colors.white, size: 36 * scale),
+      ),
     ),
   );
 }
 
 class _BackgroundCircle extends StatelessWidget {
-  const _BackgroundCircle({
-    required this.size,
-    required this.color,
-    this.ringWidth,
-    this.outline,
-  });
+  const _BackgroundCircle({required this.size, required this.color});
 
   final double size;
   final Color color;
 
-  /// When set, the circle is stroked as a ring of this thickness with a
-  /// transparent middle instead of being filled.
-  final double? ringWidth;
-
-  /// When set, a soft white hairline of this thickness is drawn just outside
-  /// the shape, whether it is filled or a ring. The colour matches the
-  /// decorative circles on the login screen.
-  final double? outline;
-
   @override
-  Widget build(BuildContext context) {
-    final ring = ringWidth;
-    final shape = Container(
-      width: size,
-      height: size,
-      decoration: ring == null
-          ? BoxDecoration(color: color, shape: BoxShape.circle)
-          : ShapeDecoration(
-              shape: CircleBorder(
-                side: BorderSide(color: color, width: ring),
-              ),
-            ),
-    );
-
-    final outlineWidth = outline;
-    if (outlineWidth == null) return shape;
-
-    // A slightly larger circle sitting behind the shape. Both are centred by
-    // the Stack, which keeps the outline concentric and leaves the ring's hole
-    // untouched.
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Container(
-          width: size + outlineWidth * 2,
-          height: size + outlineWidth * 2,
-          decoration: ShapeDecoration(
-            shape: CircleBorder(
-              // Same translucent white hairline the login screen uses for its
-              // decorative circles, so both headers read identically.
-              side: BorderSide(
-                color: Colors.white.withValues(alpha: 0.06),
-                width: outlineWidth,
-              ),
-            ),
-          ),
-        ),
-        shape,
-      ],
-    );
-  }
-}
-
-class _WaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) => Path()
-    ..lineTo(0, size.height - 43)
-    ..quadraticBezierTo(
-      size.width * .5,
-      size.height + 27,
-      size.width,
-      size.height - 40,
-    )
-    ..lineTo(size.width, 0)
-    ..close();
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+  );
 }

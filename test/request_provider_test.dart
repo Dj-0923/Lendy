@@ -53,9 +53,12 @@ void main() {
   Future<String> addBorrowing({
     required String userId,
     required DateTime returnDate,
+    BorrowDurationType durationType = BorrowDurationType.days,
   }) async {
     final now = DateTime.now();
-    final borrowDate = returnDate.isBefore(now)
+    final borrowDate = durationType == BorrowDurationType.hours
+        ? returnDate.subtract(const Duration(hours: 1))
+        : returnDate.isBefore(now)
         ? returnDate.subtract(const Duration(days: 4))
         : now;
     await requests.submitRequest(
@@ -65,6 +68,7 @@ void main() {
       borrowerName: 'Test User',
       borrowDate: borrowDate,
       returnDate: returnDate,
+      durationType: durationType,
     );
     final id = requests.requestsForUser(userId).last.id;
     await requests.checkOut(id);
@@ -72,7 +76,7 @@ void main() {
   }
 
   test(
-    'summary counts loans and excludes overdue items from due soon',
+    'overdue and current counts stay active until Admin confirms a return',
     () async {
       const userId = 'user-1';
       final today = DateTime.now();
@@ -89,16 +93,17 @@ void main() {
         returnDate: today.add(const Duration(days: 5)),
       );
 
-      expect(requests.dueSoonCount(userId), 1);
+      expect(requests.overdueCount(userId), 1);
       expect(requests.totalBorrowedCount(userId), 3);
       expect(requests.currentBorrowedCount(userId), 3);
       expect(requests.returnedCount(userId), 0);
 
       await requests.reportReturn(overdueId);
-      expect(requests.dueSoonCount(userId), 1);
+      expect(requests.overdueCount(userId), 1);
+      expect(requests.currentBorrowedCount(userId), 3);
 
       await requests.reportReturn(soonId);
-      expect(requests.dueSoonCount(userId), 1);
+      expect(requests.overdueCount(userId), 1);
       expect(requests.totalBorrowedCount(userId), 3);
       expect(requests.currentBorrowedCount(userId), 3);
       expect(requests.returnedCount(userId), 0);
@@ -108,8 +113,63 @@ void main() {
             .where((request) => request.status == RequestStatus.returnPending),
         hasLength(2),
       );
+
+      requests
+              .requestsForUser(userId)
+              .singleWhere((request) => request.id == overdueId)
+              .status =
+          RequestStatus.returned;
+      expect(requests.overdueCount(userId), 0);
+      expect(requests.currentBorrowedCount(userId), 2);
+      expect(requests.returnedCount(userId), 1);
     },
   );
+
+  test('overdue counts use exact hours and calendar days', () async {
+    const userId = 'mixed-duration-user';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    var futureHourlyDue = DateTime(today.year, today.month, today.day, 23, 59);
+    if (!futureHourlyDue.isAfter(now)) {
+      futureHourlyDue = futureHourlyDue.add(const Duration(days: 1));
+    }
+
+    await addBorrowing(userId: userId, returnDate: yesterday);
+    await addBorrowing(userId: userId, returnDate: today);
+    await addBorrowing(
+      userId: userId,
+      returnDate: yesterday.add(const Duration(hours: 10)),
+      durationType: BorrowDurationType.hours,
+    );
+    await addBorrowing(
+      userId: userId,
+      returnDate: futureHourlyDue,
+      durationType: BorrowDurationType.hours,
+    );
+
+    expect(requests.overdueCount(userId), 2);
+    expect(requests.currentBorrowedCount(userId), 4);
+  });
+
+  test('approved loans not checked out are not current or overdue', () async {
+    const userId = 'approved-not-collected-user';
+    final today = DateTime.now();
+    final borrowDate = today.subtract(const Duration(days: 5));
+    await requests.submitRequest(
+      userId: userId,
+      equipmentId: 'approved-equipment',
+      equipmentName: 'Equipment',
+      borrowerName: 'Test User',
+      borrowDate: borrowDate,
+      returnDate: today.subtract(const Duration(days: 1)),
+    );
+    requests.requestsForUser(userId).single.status = RequestStatus.approved;
+
+    expect(requests.currentBorrowedCount(userId), 0);
+    expect(requests.overdueCount(userId), 0);
+    expect(requests.totalBorrowedCount(userId), 0);
+  });
 
   test('recent borrowings returns only the three latest activities', () async {
     const userId = 'user-2';

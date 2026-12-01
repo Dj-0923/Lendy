@@ -7,30 +7,7 @@ import '../models/borrow_request_model.dart';
 import '../models/equipment_model.dart';
 import 'equipment_provider.dart';
 
-String _formatCheckoutDate(DateTime date) {
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  final hour = date.hour == 0
-      ? 12
-      : date.hour > 12
-      ? date.hour - 12
-      : date.hour;
-  final minute = date.minute.toString().padLeft(2, '0');
-  final period = date.hour >= 12 ? 'PM' : 'AM';
-  return '${months[date.month - 1]} ${date.day}, ${date.year} at $hour:$minute $period';
-}
+enum LoanRequestTab { pending, approved, borrowed, history }
 
 /// Streams borrower requests from the same Firestore collection used by admin.
 class RequestProvider extends ChangeNotifier {
@@ -45,6 +22,9 @@ class RequestProvider extends ChangeNotifier {
   bool _loanPageVisible = false;
   final Set<String> _submittingEquipmentIds = {};
   int _localRequestGroupSequence = 0;
+  final Map<LoanRequestTab, Set<String>> _seenRequestVersions = {
+    for (final tab in LoanRequestTab.values) tab: <String>{},
+  };
 
   /// Called by the ProxyProviders whenever a dependency changes.
   void updateEquipmentProvider(EquipmentProvider equipmentProvider) {
@@ -72,6 +52,9 @@ class RequestProvider extends ChangeNotifier {
     _requestSubscription = null;
     _requests.clear();
     _errorMessage = null;
+    for (final versions in _seenRequestVersions.values) {
+      versions.clear();
+    }
 
     if (userId != null && _firestore != null) {
       // Keep each user's request history scoped to their own Firebase account.
@@ -171,6 +154,48 @@ class RequestProvider extends ChangeNotifier {
         .toList(),
   );
 
+  int unreadRequestCount(String userId, LoanRequestTab tab) {
+    final seenVersions = _seenRequestVersions[tab]!;
+    return _requestsForTab(userId, tab)
+        .where((request) => !seenVersions.contains(_requestVersion(request)))
+        .length;
+  }
+
+  int unreadLoanTabCount(String userId) => LoanRequestTab.values.fold(
+    0,
+    (total, tab) => total + unreadRequestCount(userId, tab),
+  );
+
+  bool isUnreadRequest(
+    String userId,
+    LoanRequestTab tab,
+    BorrowRequestModel request,
+  ) => !_seenRequestVersions[tab]!.contains(_requestVersion(request));
+
+  void markRequestTabSeen(String userId, LoanRequestTab tab) {
+    final seenVersions = _seenRequestVersions[tab]!;
+    final versions = _requestsForTab(userId, tab).map(_requestVersion).toSet();
+    if (versions.every(seenVersions.contains)) return;
+    seenVersions.addAll(versions);
+    notifyListeners();
+  }
+
+  List<BorrowRequestModel> _requestsForTab(String userId, LoanRequestTab tab) =>
+      switch (tab) {
+        LoanRequestTab.pending => [
+          ...pendingRequests(userId),
+          ...returnVerificationRequests(userId),
+        ],
+        LoanRequestTab.approved => approvedRequests(userId),
+        LoanRequestTab.borrowed => borrowedRequests(userId),
+        LoanRequestTab.history => historyRequests(userId),
+      };
+
+  String _requestVersion(BorrowRequestModel request) =>
+      '${request.id}:${request.status.name}:'
+      '${request.activityDate.microsecondsSinceEpoch}:'
+      '${request.returnVerificationStatus ?? ''}';
+
   List<BorrowRequestModel> _sortedByActivity(
     List<BorrowRequestModel> requests,
   ) => requests..sort((a, b) => b.activityDate.compareTo(a.activityDate));
@@ -253,19 +278,20 @@ class RequestProvider extends ChangeNotifier {
     userId,
   ).where((r) => r.status == RequestStatus.returned).length;
 
-  /// Items due today or within the next two days, matching the admin summary.
-  int dueSoonCount(String userId) {
-    final today = DateUtils.dateOnly(DateTime.now());
+  /// Active checked-out items past their due time or date.
+  int overdueCount(String userId) {
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
     return requestsForUser(userId).where((r) {
       if (!_isCurrentlyBorrowed(r)) return false;
-      final dueDate = DateUtils.dateOnly(r.requestedReturnDate);
-      final daysUntilDue = dueDate.difference(today).inDays;
-      return daysUntilDue >= 0 && daysUntilDue <= 2;
+      if (r.durationType == BorrowDurationType.hours) {
+        return r.requestedReturnDate.isBefore(now);
+      }
+      return DateUtils.dateOnly(r.requestedReturnDate).isBefore(today);
     }).length;
   }
 
   bool _isCurrentlyBorrowed(BorrowRequestModel request) =>
-      request.status == RequestStatus.approved ||
       request.status == RequestStatus.borrowed ||
       request.status == RequestStatus.returnPending;
 
@@ -476,43 +502,10 @@ class RequestProvider extends ChangeNotifier {
     final now = DateTime.now();
 
     if (_firestore != null) {
-      final batch = _firestore.batch();
-      batch.update(_firestore.collection('loans').doc(requestId), {
+      await _firestore.collection('loans').doc(requestId).update({
         'checkedOutAt': now.millisecondsSinceEpoch,
         'updatedAt': now.millisecondsSinceEpoch,
       });
-
-      final chatRef = _firestore
-          .collection('chats')
-          .doc(request.studentOrFacultyId);
-      final messageRef = chatRef
-          .collection('messages')
-          .doc('checkout_$requestId');
-      final borrowerName = request.borrowerName.trim().isNotEmpty
-          ? request.borrowerName.trim()
-          : 'Borrower';
-      final itemName = request.equipmentName.trim().isNotEmpty
-          ? request.equipmentName.trim()
-          : 'requested item';
-      final text =
-          '$borrowerName successfully checked out the $itemName on ${_formatCheckoutDate(now)}.';
-
-      batch.set(chatRef, {
-        'userId': request.studentOrFacultyId,
-        'userName': borrowerName,
-        'lastMessage': text,
-        'lastMessageAt': FieldValue.serverTimestamp(),
-        'lastSenderId': 'system',
-        'lastSenderRole': 'system',
-      }, SetOptions(merge: true));
-      batch.set(messageRef, {
-        'senderId': 'system',
-        'senderName': 'Lendy',
-        'senderRole': 'system',
-        'text': text,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      await batch.commit();
     } else {
       request.status = RequestStatus.borrowed;
       request.checkedOutDate = now;
@@ -581,7 +574,8 @@ class RequestProvider extends ChangeNotifier {
     final data = document.data();
     final status = switch (data['status']) {
       'pending' => RequestStatus.pending,
-      'approved' when data['checkedOutAt'] is int => RequestStatus.borrowed,
+      'approved' when _dateTimeFromFirestore(data['checkedOutAt']) != null =>
+        RequestStatus.borrowed,
       'approved' => RequestStatus.approved,
       'return_pending' => RequestStatus.returnPending,
       'rejected' => RequestStatus.rejected,

@@ -25,6 +25,7 @@ class BorrowerAssistantItem {
     required this.tag,
     required this.statusLabel,
     required this.status,
+    this.dueDate = '',
   });
 
   factory BorrowerAssistantItem.fromJson(Map<String, dynamic> json) {
@@ -56,6 +57,7 @@ class BorrowerAssistantItem {
       tag: json['tag'] is String ? json['tag'] as String : '',
       statusLabel: statusLabel,
       status: status,
+      dueDate: json['dueDate'] is String ? json['dueDate'] as String : '',
     );
   }
 
@@ -66,6 +68,10 @@ class BorrowerAssistantItem {
   final String tag;
   final String statusLabel;
   final EquipmentStatus status;
+
+  /// Return date (`yyyy-MM-dd`) when the assistant lists the user's own loans,
+  /// such as "due soon" items. Empty for ordinary inventory items.
+  final String dueDate;
 
   EquipmentModel toEquipmentModel({EquipmentModel? inventoryItem}) {
     final parsedItem = EquipmentModel.fromFirestore(
@@ -95,11 +101,54 @@ class BorrowerAssistantItem {
   }
 }
 
+/// A tappable follow-up the assistant offers, e.g. "Wanna borrow an item
+/// today?". Tapping it sends [question] back to the assistant.
+class BorrowerAssistantChoice {
+  const BorrowerAssistantChoice({required this.label, required this.question});
+
+  factory BorrowerAssistantChoice.fromJson(Map<String, dynamic> json) {
+    final label = json['label'];
+    final question = json['question'];
+    if (label is! String ||
+        label.trim().isEmpty ||
+        question is! String ||
+        question.trim().isEmpty) {
+      throw const FormatException('The assistant returned an invalid choice.');
+    }
+    return BorrowerAssistantChoice(label: label, question: question);
+  }
+
+  final String label;
+  final String question;
+
+  Map<String, dynamic> toJson() => {'label': label, 'question': question};
+}
+
+List<BorrowerAssistantChoice> parseBorrowerAssistantChoices(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List) {
+    throw const FormatException('The assistant returned invalid choices.');
+  }
+  final choices = <BorrowerAssistantChoice>[];
+  for (final rawChoice in raw) {
+    if (rawChoice is! Map<String, dynamic>) {
+      throw const FormatException('The assistant returned an invalid choice.');
+    }
+    choices.add(BorrowerAssistantChoice.fromJson(rawChoice));
+  }
+  return choices;
+}
+
 class BorrowerAssistantReply {
-  const BorrowerAssistantReply({required this.answer, required this.items});
+  const BorrowerAssistantReply({
+    required this.answer,
+    required this.items,
+    this.choices = const [],
+  });
 
   final String answer;
   final List<BorrowerAssistantItem> items;
+  final List<BorrowerAssistantChoice> choices;
 }
 
 class BorrowerAssistantService {
@@ -172,6 +221,10 @@ class BorrowerAssistantService {
       }
       items.add(BorrowerAssistantItem.fromJson(rawItem));
     }
-    return BorrowerAssistantReply(answer: answer, items: items);
+    return BorrowerAssistantReply(
+      answer: answer,
+      items: items,
+      choices: parseBorrowerAssistantChoices(decoded['choices']),
+    );
   }
 }

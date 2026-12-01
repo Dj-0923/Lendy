@@ -20,6 +20,7 @@ class RequestCard extends StatelessWidget {
   final VoidCallback? onCancel;
   final bool showRequestDate;
   final bool showBorrowDates;
+  final bool isUnread;
 
   const RequestCard({
     super.key,
@@ -30,6 +31,7 @@ class RequestCard extends StatelessWidget {
     this.onCancel,
     this.showRequestDate = false,
     this.showBorrowDates = false,
+    this.isUnread = false,
   });
 
   void _showLoanReminders(BuildContext context) {
@@ -76,7 +78,6 @@ class RequestCard extends StatelessWidget {
     final showLoanReminder = {
       RequestStatus.approved,
       RequestStatus.borrowed,
-      RequestStatus.returnPending,
     }.contains(request.status);
     final borrowPeriod = request.durationType == BorrowDurationType.hours
         ? '${formatShortDate(request.requestedBorrowDate)} · '
@@ -92,10 +93,18 @@ class RequestCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isOverdue ? const Color(0xFFFFEBEE) : Colors.white,
+        color: isOverdue
+            ? const Color(0xFFFFEBEE)
+            : isUnread
+            ? const Color(0xFFE6F3F1)
+            : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isOverdue ? AppColors.danger : AppColors.fieldBorder,
+          color: isOverdue
+              ? AppColors.danger
+              : isUnread
+              ? AppColors.primaryLight
+              : AppColors.fieldBorder,
         ),
       ),
       child: Column(
@@ -216,13 +225,7 @@ class RequestCard extends StatelessWidget {
               ),
             ],
           ),
-          if (request.status == RequestStatus.returnPending) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Your return is waiting for admin verification.',
-              style: TextStyle(color: AppColors.primaryLight, fontSize: 12.5),
-            ),
-          ] else if (request.status == RequestStatus.borrowed &&
+          if (request.status == RequestStatus.borrowed &&
               request.returnVerificationStatus == 'rejected' &&
               request.returnRejectionReason != null) ...[
             const SizedBox(height: 8),
@@ -268,7 +271,16 @@ class RequestCard extends StatelessWidget {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerRight,
-            child: StatusBadge(style: requestStatusStyle(request.status)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isUnread) ...[
+                  const _NewRequestBadge(),
+                  const SizedBox(width: 8),
+                ],
+                StatusBadge(style: requestStatusStyle(request.status)),
+              ],
+            ),
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 12),
@@ -386,16 +398,41 @@ class _DateDetail extends StatelessWidget {
   }
 }
 
+class _NewRequestBadge extends StatelessWidget {
+  const _NewRequestBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Text(
+        'NEW',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}
+
 class GroupedRequestCard extends StatelessWidget {
   const GroupedRequestCard({
     super.key,
     required this.requests,
     required this.equipments,
+    this.isUnread = false,
     this.onCancel,
   });
 
   final List<BorrowRequestModel> requests;
   final List<EquipmentModel?> equipments;
+  final bool isUnread;
   final VoidCallback? onCancel;
 
   @override
@@ -416,9 +453,11 @@ class GroupedRequestCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isUnread ? const Color(0xFFE6F3F1) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.fieldBorder),
+        border: Border.all(
+          color: isUnread ? AppColors.primaryLight : AppColors.fieldBorder,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -479,7 +518,16 @@ class GroupedRequestCard extends StatelessWidget {
           const SizedBox(height: 10),
           Align(
             alignment: Alignment.centerRight,
-            child: StatusBadge(style: requestStatusStyle(request.status)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isUnread) ...[
+                  const _NewRequestBadge(),
+                  const SizedBox(width: 8),
+                ],
+                StatusBadge(style: requestStatusStyle(request.status)),
+              ],
+            ),
           ),
           if (onCancel != null) ...[
             const SizedBox(height: 12),

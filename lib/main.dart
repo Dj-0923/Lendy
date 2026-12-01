@@ -159,10 +159,15 @@ class SmartClassroomApp extends StatelessWidget {
         initialRoute: '/splash',
         routes: {
           '/splash': (_) => SplashScreen(showWelcome: showWelcome),
-          '/login': (_) => const LoginScreen(),
           '/forgot-password': (_) => const ForgotPasswordScreen(),
           '/set-new-password': (_) => const SetNewPasswordScreen(),
           '/home': (_) => const MainShell(),
+        },
+        onGenerateRoute: (settings) {
+          if (settings.name == '/login') {
+            return loginPageRoute(settings: settings);
+          }
+          return null;
         },
       ),
     );

@@ -142,9 +142,7 @@ class _RequestAccountScreenState extends State<RequestAccountScreen> {
     await context.read<AuthProvider>().logout();
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) => LoginScreen(initialEmail: _requestEmail ?? ''),
-      ),
+      loginPageRoute(initialEmail: _requestEmail ?? ''),
       (_) => false,
     );
   }
@@ -392,11 +390,9 @@ class _RequestAccountScreenState extends State<RequestAccountScreen> {
                         const Text('Already have an account? '),
                         GestureDetector(
                           onTap: () {
-                            Navigator.of(context).pushReplacement(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const LoginScreen(),
-                              ),
-                            );
+                            Navigator.of(
+                              context,
+                            ).pushReplacement(loginPageRoute());
                           },
                           child: const Text(
                             'Sign in',

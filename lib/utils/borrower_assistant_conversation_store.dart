@@ -34,6 +34,7 @@ class BorrowerAssistantConversationMessage {
     required this.text,
     required this.fromUser,
     this.items = const [],
+    this.choices = const [],
     this.requestId,
     this.replyToRequestId,
   });
@@ -66,6 +67,7 @@ class BorrowerAssistantConversationMessage {
       text: text,
       fromUser: fromUser,
       items: items,
+      choices: parseBorrowerAssistantChoices(json['choices']),
       requestId: requestId as String?,
       replyToRequestId: replyToRequestId as String?,
     );
@@ -74,6 +76,7 @@ class BorrowerAssistantConversationMessage {
   final String text;
   final bool fromUser;
   final List<BorrowerAssistantItem> items;
+  final List<BorrowerAssistantChoice> choices;
   final String? requestId;
   final String? replyToRequestId;
 
@@ -82,6 +85,8 @@ class BorrowerAssistantConversationMessage {
     'fromUser': fromUser,
     if (requestId != null) 'requestId': requestId,
     if (replyToRequestId != null) 'replyToRequestId': replyToRequestId,
+    if (choices.isNotEmpty)
+      'choices': [for (final choice in choices) choice.toJson()],
     'items': [
       for (final item in items)
         {
@@ -91,6 +96,7 @@ class BorrowerAssistantConversationMessage {
           'location': item.location,
           'tag': item.tag,
           'status': item.statusLabel,
+          if (item.dueDate.isNotEmpty) 'dueDate': item.dueDate,
         },
     ],
   };

@@ -138,6 +138,22 @@ void main() {
       Navigator.of(tester.element(find.byType(BorrowerAssistantScreen))).pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        BorrowerAssistantConversationStore.replyNotice.value?.state,
+        BorrowerAssistantNoticeState.replying,
+      );
+
+      await tester.tap(find.byKey(const Key('browse-ai-assistant-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        BorrowerAssistantConversationStore.replyNotice.value?.state,
+        BorrowerAssistantNoticeState.replying,
+      );
+      expect(find.bySemanticsLabel('Assistant is typing'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(BorrowerAssistantScreen))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       responseCompleter.complete(
         http.Response(
@@ -166,6 +182,7 @@ void main() {
 
       expect(find.text('What items are available?'), findsOneWidget);
       expect(find.text('The projector is available.'), findsOneWidget);
+      expect(find.bySemanticsLabel('Assistant is typing'), findsNothing);
       expect(BorrowerAssistantConversationStore.replyNotice.value, isNull);
       expect(replyBadge, findsNothing);
       expect(
@@ -176,6 +193,82 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('keeps typing after reopening until the pending reply arrives', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    BorrowerAssistantConversationStore.replyNotice.value = null;
+    final responseCompleter = Completer<http.Response>();
+    final client = MockClient((_) => responseCompleter.future);
+    addTearDown(client.close);
+    const userId = 'assistant-pending-reply-user';
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+            create: (_) => AuthProvider.forTesting(
+              currentUser: UserModel(
+                id: userId,
+                fullName: 'Test Borrower',
+                email: 'borrower@example.test',
+                role: UserRole.student,
+                idNumber: 'TEST-001',
+                mustChangePassword: false,
+              ),
+            ),
+          ),
+          ChangeNotifierProvider(
+            create: (_) => EquipmentProvider(initialEquipment: const []),
+          ),
+        ],
+        child: MaterialApp(
+          home: BrowseScreen(
+            assistantService: BorrowerAssistantService(
+              client: client,
+              getIdToken: () async => 'test-token',
+              apiUrl: 'https://example.test',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('browse-ai-assistant-button')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField).last,
+      'What items are available?',
+    );
+    await tester.tap(find.byKey(const Key('borrower-assistant-send')));
+    await tester.pump();
+    expect(find.bySemanticsLabel('Assistant is typing'), findsOneWidget);
+
+    Navigator.of(tester.element(find.byType(BorrowerAssistantScreen))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const Key('browse-ai-assistant-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.bySemanticsLabel('Assistant is typing'), findsOneWidget);
+    responseCompleter.complete(
+      http.Response(
+        jsonEncode({'answer': 'The projector is available.', 'items': []}),
+        200,
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('The projector is available.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Assistant is typing'), findsNothing);
+    expect(BorrowerAssistantConversationStore.replyNotice.value, isNull);
+  });
 
   testWidgets('maintenance question shows only maintenance items', (
     tester,
@@ -328,7 +421,13 @@ void main() {
         find.byKey(const Key('assistant-suggestions-list')),
         findsOneWidget,
       );
-      expect(find.text('Available items?'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('assistant-suggestions-list')),
+          matching: find.byType(ActionChip),
+        ),
+        findsWidgets,
+      );
       await tester.enterText(
         find.byType(TextField),
         'What items are available?',
@@ -420,8 +519,11 @@ void main() {
   testWidgets('selecting a suggested question hides the recommendations', (
     tester,
   ) async {
+    String? submittedQuestion;
     final client = MockClient((request) async {
-      expect(jsonDecode(request.body), {'question': 'Camera to borrow?'});
+      submittedQuestion =
+          (jsonDecode(request.body) as Map<String, dynamic>)['question']
+              as String?;
       return http.Response(
         jsonEncode({'answer': 'Oo, may camera.', 'items': []}),
         200,
@@ -454,17 +556,123 @@ void main() {
     );
 
     expect(find.byKey(const Key('assistant-suggestions-list')), findsOneWidget);
-    await tester.tap(
-      find.byKey(const Key('assistant-suggestion-Camera to borrow?')),
+    final suggestionFinder = find.descendant(
+      of: find.byKey(const Key('assistant-suggestions-list')),
+      matching: find.byType(ActionChip),
+    );
+    final selectedChip = tester.widget<ActionChip>(suggestionFinder.first);
+    final selectedQuestion = (selectedChip.label as Text).data!;
+    await tester.tap(suggestionFinder.first);
+    await tester.pumpAndSettle();
+
+    expect(submittedQuestion, selectedQuestion);
+    expect(find.text(selectedQuestion), findsOneWidget);
+    expect(find.text('Oo, may camera.'), findsOneWidget);
+    expect(find.byKey(const Key('assistant-suggestions-list')), findsNothing);
+  });
+
+  testWidgets('suggested questions rotate each time the assistant opens', (
+    tester,
+  ) async {
+    const supportedQuestions = {
+      'Anong equipment ang available?',
+      'May camera ba na pwedeng hiramin?',
+      'Paano mag-request ng equipment?',
+      'Kailan ang due date ng loan ko?',
+      'Saan ko makikita ang Pending requests?',
+      'Ano ang status ng loan ko?',
+      'Paano mag-check out ng approved item?',
+      'Paano gumagana ang return verification?',
+      'Saan ko makikita ang Loans History?',
+      'Saan ko makikita ang profile ko?',
+      'Paano baguhin ang notification settings?',
+      'Ano ang mga hiniram ko?',
+    };
+
+    var openCount = 0;
+    Widget buildAssistant() => MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider.forTesting()),
+        ChangeNotifierProvider(create: (_) => EquipmentProvider()),
+      ],
+      child: MaterialApp(
+        home: BorrowerAssistantScreen(key: ValueKey(openCount++)),
+      ),
+    );
+
+    Set<String> visibleQuestions() => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const Key('assistant-suggestions-list')),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((text) => text.data!)
+        .toSet();
+
+    await tester.pumpWidget(buildAssistant());
+    await tester.pumpAndSettle();
+    final firstVisit = visibleQuestions();
+    expect(firstVisit, isNotEmpty);
+    expect(supportedQuestions.containsAll(firstVisit), isTrue);
+
+    await tester.pumpWidget(buildAssistant());
+    await tester.pumpAndSettle();
+    final secondVisit = visibleQuestions();
+    expect(secondVisit, isNotEmpty);
+    expect(supportedQuestions.containsAll(secondVisit), isTrue);
+    expect(secondVisit, isNot(firstVisit));
+  });
+
+  testWidgets('suggestions show when reopening a saved conversation', (
+    tester,
+  ) async {
+    const userId = 'assistant-suggestions-history-user';
+    SharedPreferences.setMockInitialValues({
+      'borrower_assistant_conversation_$userId': jsonEncode({
+        'startedAt': DateTime.now().millisecondsSinceEpoch,
+        'messages': [
+          {
+            'text': 'Anong equipment ang available?',
+            'fromUser': true,
+            'items': [],
+          },
+          {'text': 'May available na items.', 'fromUser': false, 'items': []},
+        ],
+      }),
+    });
+    final auth = AuthProvider.forTesting(
+      currentUser: UserModel(
+        id: userId,
+        fullName: 'Test Borrower',
+        email: 'borrower@example.test',
+        role: UserRole.student,
+        idNumber: 'TEST-001',
+      ),
+    );
+    final equipment = EquipmentProvider();
+    addTearDown(auth.dispose);
+    addTearDown(equipment.dispose);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider.value(value: equipment),
+        ],
+        child: const MaterialApp(home: BorrowerAssistantScreen()),
+      ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Camera to borrow?'), findsOneWidget);
-    expect(find.text('Oo, may camera.'), findsOneWidget);
-    expect(find.byKey(const Key('assistant-suggestions-list')), findsNothing);
+    expect(find.text('May available na items.'), findsOneWidget);
+    expect(find.byKey(const Key('assistant-suggestions-list')), findsOneWidget);
     expect(
-      find.byKey(const Key('assistant-suggestion-Camera to borrow?')),
-      findsNothing,
+      find.descendant(
+        of: find.byKey(const Key('assistant-suggestions-list')),
+        matching: find.byType(ActionChip),
+      ),
+      findsWidgets,
     );
   });
 

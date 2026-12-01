@@ -253,13 +253,18 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   void _goToWelcome() {
+    final showWelcome = widget.showWelcome;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        transitionDuration: const Duration(milliseconds: 250),
+        transitionDuration: showWelcome
+            ? const Duration(milliseconds: 250)
+            : Duration.zero,
+        reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, _, _) =>
-            widget.showWelcome ? const WelcomeScreen() : const LoginScreen(),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
+            showWelcome ? const WelcomeScreen() : const LoginScreen(),
+        transitionsBuilder: (_, animation, _, child) => showWelcome
+            ? FadeTransition(opacity: animation, child: child)
+            : child,
       ),
     );
   }
@@ -518,11 +523,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       s: s,
                       onLogin:
                           widget.onLogin ??
-                          () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const LoginScreen(),
-                            ),
-                          ),
+                          () => Navigator.of(context).push(loginPageRoute()),
                       onRequestAccount:
                           widget.onRequestAccount ??
                           () => Navigator.of(context).push(

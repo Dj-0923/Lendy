@@ -12,19 +12,34 @@ import 'request_account_screen.dart';
 import '../widgets/app_notice.dart';
 
 const Color _teal = Color(0xFF1F7F74);
+const Color _headerTeal = Color(0xFF174E4A);
+const Color _headerAccent = Color(0xFF39A992);
 const Color _labelColor = Color(0xFF1A1A1A);
-const Color _hintColor = Color(0xFF9AA0A6);
+const Color _hintColor = Color(0xFF667573);
 const Color _borderColor = Color(0xFFD5D9DD);
 const Color _mutedText = Color(0xFF6B7280);
 
-const double _formTopPadding = 54;
-const double _fieldHeight = 42;
+const double _formTopPadding = 58;
+const double _fieldHeight = 54;
 const double _fieldRadius = 8;
 const double _labelToField = 7;
-const double _rowGap = 60;
+const double _rowGap = 32;
 const double _fieldGap =
     6; // space between the Email block and the Password block
-const double _buttonHeight = 42;
+const double _buttonHeight = 54;
+
+PageRoute<void> loginPageRoute({
+  String initialEmail = '',
+  RouteSettings? settings,
+}) {
+  return PageRouteBuilder<void>(
+    settings: settings,
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+    pageBuilder: (_, _, _) => LoginScreen(initialEmail: initialEmail),
+    transitionsBuilder: (_, _, _, child) => child,
+  );
+}
 
 class LoginScreen extends StatefulWidget {
   final String initialEmail;
@@ -171,6 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _handleBackPress();
       },
       child: Scaffold(
+        backgroundColor: Colors.white,
         resizeToAvoidBottomInset: false,
         body: LayoutBuilder(
           builder: (context, constraints) {
@@ -184,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   (headerHeight / 341).clamp(.55, 1.0).toDouble(),
                 )
                 .toDouble();
-            final sidePadding = (frameWidth * .125)
+            final sidePadding = (frameWidth * .072)
                 .clamp(24.0, 49.0)
                 .toDouble();
 
@@ -200,76 +216,52 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Expanded(
                             flex: 4,
-                            child: Container(
-                              width: double.infinity,
-                              color: const Color(0xFF0F4844),
-                              child: Stack(
-                                clipBehavior: Clip.hardEdge,
-                                children: [
-                                  Positioned(
-                                    top: headerHeight * .8,
-                                    right: 25 * scale,
-                                    child: _decorCircle(140 * scale),
+                            child: Stack(
+                              children: [
+                                const Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: _LoginHeaderPainter(),
                                   ),
-                                  Positioned(
-                                    top: headerHeight * .53,
-                                    right: 43 * scale,
-                                    child: _decorCircle(180 * scale),
-                                  ),
-                                  Positioned(
-                                    top: headerHeight * .79,
-                                    left: -70 * scale,
-                                    child: _decorCircle(200 * scale),
-                                  ),
-                                  Positioned(
-                                    top: -15 * scale,
-                                    right: -15 * scale,
-                                    child: Transform.scale(
-                                      scale: scale,
-                                      alignment: Alignment.topRight,
-                                      child: _buildDotGrid(),
-                                    ),
-                                  ),
-                                  Positioned(
-                                    top: headerHeight * .44,
-                                    left: 34 * scale,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'Welcome to',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 20 * scale,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
-                                            height: 1,
-                                          ),
+                                ),
+                                Positioned(
+                                  top: headerHeight * .39,
+                                  left: 28 * scale,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Welcome to',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 24 * scale,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white,
+                                          height: 1,
                                         ),
-                                        Text(
-                                          'Lendy',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 60 * scale,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white,
-                                            height: .9,
-                                          ),
+                                      ),
+                                      Text(
+                                        'Lendy',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 72 * scale,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
+                                          height: .9,
                                         ),
-                                        Text(
-                                          'Campus Access',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 28 * scale,
-                                            fontWeight: FontWeight.w400,
-                                            color: Colors.white,
-                                            height: 1.3,
-                                          ),
+                                      ),
+                                      Text(
+                                        'Campus Access',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 30 * scale,
+                                          fontWeight: FontWeight.w400,
+                                          color: Colors.white,
+                                          height: 1.2,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                           Expanded(
@@ -282,8 +274,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                       Positioned(
-                        top: headerHeight - 100 * scale,
-                        right: 35 * scale,
+                        top: headerHeight - 88 * scale,
+                        right: 28 * scale,
                         child: _buildLogoBadge(scale),
                       ),
                     ],
@@ -402,9 +394,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Text(
                               'Forgot password?',
                               style: GoogleFonts.inter(
-                                fontSize: 12,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: _teal,
+                                decoration: TextDecoration.underline,
                               ),
                             ),
                           ),
@@ -445,7 +438,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : Text(
                                     'Sign in',
                                     style: GoogleFonts.inter(
-                                      fontSize: 14,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                       color: Colors.white,
                                     ),
@@ -460,13 +453,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // ── Don't have an account? Request account (pinned at bottom) ──
               Padding(
-                padding: const EdgeInsets.only(bottom: 80, top: 1),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                padding: const EdgeInsets.only(bottom: 16, top: 1),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       "Don't have an account?",
-                      style: GoogleFonts.inter(fontSize: 12, color: _mutedText),
+                      style: GoogleFonts.inter(fontSize: 14, color: _mutedText),
                     ),
                     InkWell(
                       borderRadius: BorderRadius.circular(6),
@@ -488,7 +482,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text(
                           'Request Account',
                           style: GoogleFonts.inter(
-                            fontSize: 12,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: _teal,
                           ),
@@ -509,8 +503,8 @@ class _LoginScreenState extends State<LoginScreen> {
     return Text(
       text,
       style: GoogleFonts.inter(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         color: _labelColor,
       ),
     );
@@ -542,7 +536,7 @@ class _LoginScreenState extends State<LoginScreen> {
       validator: validator,
       cursorColor: _teal,
       style: GoogleFonts.inter(
-        fontSize: 13,
+        fontSize: 14,
         fontWeight: FontWeight.w400,
         color: _labelColor,
       ),
@@ -551,7 +545,7 @@ class _LoginScreenState extends State<LoginScreen> {
         filled: true,
         fillColor: Colors.white,
         hintText: hint,
-        hintStyle: GoogleFonts.inter(fontSize: 13, color: _hintColor),
+        hintStyle: GoogleFonts.inter(fontSize: 14, color: _hintColor),
         // Reserve one line under the field so nothing shifts when an error appears.
         helperText: ' ',
         helperStyle: GoogleFonts.inter(fontSize: 11, height: 1.2),
@@ -586,8 +580,8 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Row(
         children: [
           SizedBox(
-            width: 18,
-            height: 18,
+            width: 20,
+            height: 20,
             child: Checkbox(
               value: _keepSignedIn,
               onChanged: (v) => setState(() => _keepSignedIn = v ?? false),
@@ -603,76 +597,60 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(width: 8),
           Text(
             'Keep me signed in',
-            style: GoogleFonts.inter(fontSize: 12, color: _mutedText),
+            style: GoogleFonts.inter(fontSize: 14, color: _mutedText),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _decorCircle(double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white.withValues(alpha: 0.15),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.06),
-          width: 1.5,
-        ),
       ),
     );
   }
 
   Widget _buildLogoBadge(double scale) {
     return Container(
-      width: 144 * scale,
-      height: 144 * scale,
+      width: 100 * scale,
+      height: 100 * scale,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.40),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: Colors.black.withValues(alpha: 0.24),
+            blurRadius: 16,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
-      child: Center(
-        child: SizedBox(
-          width: 120 * scale,
-          height: 120 * scale,
-          child: Image.asset('assets/images/Lendy.png'),
-        ),
-      ),
+      child: Image.asset('assets/images/Lendy.png'),
     );
+  }
+}
+
+class _LoginHeaderPainter extends CustomPainter {
+  const _LoginHeaderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final darkBottomLeft = size.height * .90;
+    final darkBottomRight = size.height * .78;
+    final accentBottomLeft = size.height * .96;
+    final accentBottomRight = size.height * .84;
+
+    final darkPath = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, darkBottomRight)
+      ..lineTo(0, darkBottomLeft)
+      ..close();
+    canvas.drawPath(darkPath, Paint()..color = _headerTeal);
+
+    final accentPath = Path()
+      ..moveTo(0, darkBottomLeft)
+      ..lineTo(size.width, darkBottomRight)
+      ..lineTo(size.width, accentBottomRight)
+      ..lineTo(0, accentBottomLeft)
+      ..close();
+    canvas.drawPath(accentPath, Paint()..color = _headerAccent);
   }
 
-  Widget _buildDotGrid() {
-    return Transform.rotate(
-      angle: 0.785398, // 45 degrees in radians
-      child: Column(
-        children: List.generate(4, (row) {
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(4, (col) {
-              return Padding(
-                padding: const EdgeInsets.all(3.5),
-                child: Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: 0.2),
-                  ),
-                ),
-              );
-            }),
-          );
-        }),
-      ),
-    );
-  }
+  @override
+  bool shouldRepaint(covariant _LoginHeaderPainter oldDelegate) => false;
 }

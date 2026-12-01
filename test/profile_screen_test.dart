@@ -131,7 +131,7 @@ void main() {
     }
 
     expect(summaryValueColor('Total borrowed'), AppColors.textPrimary);
-    expect(summaryValueColor('Due soon'), AppColors.danger);
+    expect(summaryValueColor('Overdue'), AppColors.danger);
     expect(summaryValueColor('Returned'), const Color(0xFF2B6A1E));
     expect(summaryValueColor('Current borrowed'), const Color(0xFFB86200));
   });

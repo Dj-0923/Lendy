@@ -41,10 +41,12 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
     'Camera to borrow?',
     'Request status?',
     'Next due date?',
+    'Due soon items?',
+    'Borrowed items today',
   ];
   static const _welcomeMessage = _AssistantMessage(
     text:
-        'Hi, I\'m Fabii! You can ask me in English, Tagalog, or Taglish about Lendy equipment, your profile, or your own loans and requests. I will answer from information saved in Lendy and let you know when a detail is not available.',
+        'Hi, I\'m Fabii! You can ask me in English, Tagalog, or Taglish about Lendy equipment, your profile, or your own loans and requests. I will answer in English using information saved in Lendy and let you know when a detail is not available.',
     fromUser: false,
   );
 
@@ -52,6 +54,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
   final _scrollController = ScrollController();
   final List<_AssistantMessage> _messages = [_welcomeMessage];
   bool _sending = false;
+  bool _waitingForClosedReply = false;
   bool _loadingConversation = false;
   bool _initializedUser = false;
   bool _hasStartedConversation = false;
@@ -65,16 +68,28 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
       widget.service ?? BorrowerAssistantService();
 
   @override
+  void initState() {
+    super.initState();
+    BorrowerAssistantConversationStore.replyNotice.addListener(
+      _handleReplyNoticeChanged,
+    );
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final userId = context.read<AuthProvider>().currentUser?.id;
-    if (_initializedUser && userId == _loadedUserId) return;
+    if (_initializedUser && userId == _loadedUserId) {
+      _handleReplyNoticeChanged();
+      return;
+    }
 
     _initializedUser = true;
     _loadedUserId = userId;
     _conversationGeneration++;
     _conversationStartedAt = null;
     _hasStartedConversation = false;
+    _waitingForClosedReply = false;
     _messages
       ..clear()
       ..add(_welcomeMessage);
@@ -120,13 +135,22 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
                 text: message.text,
                 fromUser: message.fromUser,
                 items: message.items,
+                choices: message.choices,
                 requestId: message.requestId,
                 replyToRequestId: message.replyToRequestId,
               ),
             ),
           );
       }
-      setState(() => _loadingConversation = false);
+      final notice = BorrowerAssistantConversationStore.replyNotice.value;
+      final waitingForReply =
+          notice?.userId == userId &&
+          notice?.state == BorrowerAssistantNoticeState.replying;
+      _waitingForClosedReply = waitingForReply;
+      setState(() {
+        _loadingConversation = false;
+        _sending = waitingForReply;
+      });
       unawaited(_markReplyRead(userId));
       _queueInitialQuestion();
       _scrollToBottom();
@@ -149,9 +173,42 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
 
   @override
   void dispose() {
+    BorrowerAssistantConversationStore.replyNotice.removeListener(
+      _handleReplyNoticeChanged,
+    );
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _handleReplyNoticeChanged() {
+    final userId = _loadedUserId;
+    if (!mounted ||
+        userId == null ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+
+    final notice = BorrowerAssistantConversationStore.replyNotice.value;
+    if (notice?.userId == userId &&
+        notice?.state == BorrowerAssistantNoticeState.replying) {
+      _waitingForClosedReply = true;
+      if (!_sending) setState(() => _sending = true);
+      return;
+    }
+
+    if (notice?.userId == userId &&
+        notice?.state == BorrowerAssistantNoticeState.replied) {
+      if (!_waitingForClosedReply) return;
+      _waitingForClosedReply = false;
+      unawaited(_restoreConversation(userId, ++_loadGeneration));
+      return;
+    }
+
+    if (_waitingForClosedReply) {
+      _waitingForClosedReply = false;
+      if (_sending) setState(() => _sending = false);
+    }
   }
 
   Future<void> _sendQuestion([String? suggestion]) async {
@@ -190,6 +247,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
               text: reply.answer,
               fromUser: false,
               items: reply.items,
+              choices: reply.choices,
               replyToRequestId: requestId,
             ),
           );
@@ -208,6 +266,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
               text: reply.answer,
               fromUser: false,
               items: reply.items,
+              choices: reply.choices,
               replyToRequestId: requestId,
             ),
           );
@@ -221,6 +280,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
             text: reply.answer,
             fromUser: false,
             items: reply.items,
+            choices: reply.choices,
             replyToRequestId: requestId,
           ),
         );
@@ -476,6 +536,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
                 text: message.text,
                 fromUser: message.fromUser,
                 items: message.items,
+                choices: message.choices,
                 requestId: message.requestId,
                 replyToRequestId: message.replyToRequestId,
               ),
@@ -549,6 +610,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
               text: reply.text,
               fromUser: false,
               items: reply.items,
+              choices: reply.choices,
               replyToRequestId: requestId,
             ),
           );
@@ -690,6 +752,13 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
                 for (final message in _messages)
                   _MessageBubble(
                     message: message,
+                    // Only the newest reply keeps its buttons, so an answered
+                    // choice can't be tapped again later in the history.
+                    showChoices:
+                        identical(message, _messages.last) &&
+                        !_sending &&
+                        !_loadingConversation,
+                    onChoice: (choice) => _sendQuestion(choice.question),
                     equipmentProvider: equipmentProvider,
                     requestedItemIds: {
                       for (final item in message.items)
@@ -806,6 +875,7 @@ class _AssistantMessage {
     required this.text,
     required this.fromUser,
     this.items = const [],
+    this.choices = const [],
     this.requestId,
     this.replyToRequestId,
   });
@@ -813,6 +883,7 @@ class _AssistantMessage {
   final String text;
   final bool fromUser;
   final List<BorrowerAssistantItem> items;
+  final List<BorrowerAssistantChoice> choices;
   final String? requestId;
   final String? replyToRequestId;
 }
@@ -823,9 +894,13 @@ class _MessageBubble extends StatefulWidget {
     required this.equipmentProvider,
     required this.requestedItemIds,
     required this.onRequest,
+    this.showChoices = false,
+    this.onChoice,
   });
 
   final _AssistantMessage message;
+  final bool showChoices;
+  final ValueChanged<BorrowerAssistantChoice>? onChoice;
   final EquipmentProvider? equipmentProvider;
   final Set<String> requestedItemIds;
   final ValueChanged<BorrowerAssistantItem> onRequest;
@@ -886,6 +961,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
                             ),
                           ),
                           requested: widget.requestedItemIds.contains(item.id),
+                          dueDate: item.dueDate,
                           onRequest: () => widget.onRequest(item),
                         ),
                       ),
@@ -923,6 +999,45 @@ class _MessageBubbleState extends State<_MessageBubble> {
                       ),
                     ),
                   ),
+                ],
+              ),
+            ),
+          if (!message.fromUser &&
+              widget.showChoices &&
+              message.choices.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final choice in message.choices)
+                    OutlinedButton(
+                      key: ValueKey('assistant-choice-${choice.label}'),
+                      onPressed: widget.onChoice == null
+                          ? null
+                          : () => widget.onChoice!(choice),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        side: const BorderSide(color: AppColors.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        minimumSize: const Size(0, 36),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        choice.label,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -982,11 +1097,39 @@ class _AssistantLandscapeItemCard extends StatelessWidget {
     required this.equipment,
     required this.requested,
     required this.onRequest,
+    this.dueDate = '',
   });
 
   final EquipmentModel equipment;
   final bool requested;
   final VoidCallback onRequest;
+
+  /// `yyyy-MM-dd` return date, shown for the user's own borrowed items.
+  final String dueDate;
+
+  static const _months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  String? get _dueDateLabel {
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(dueDate);
+    if (match == null) return null;
+    final month = int.parse(match.group(2)!);
+    if (month < 1 || month > 12) return null;
+    return 'Return by ${_months[month - 1]} ${int.parse(match.group(3)!)}, '
+        '${match.group(1)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1102,6 +1245,32 @@ class _AssistantLandscapeItemCard extends StatelessWidget {
                       uppercase: true,
                       compact: true,
                     ),
+                    if (_dueDateLabel != null) ...[
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.event_outlined,
+                            size: 13,
+                            color: AppColors.danger,
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              _dueDateLabel!,
+                              key: Key('assistant-due-date-${equipment.id}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     SizedBox(
                       height: 36,

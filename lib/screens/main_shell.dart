@@ -166,11 +166,7 @@ class _MainShellState extends State<MainShell> {
     final userId = context.watch<AuthProvider?>()?.currentUser?.id ?? '';
     final notificationProvider = context.watch<NotificationProvider?>();
     final requestProvider = context.watch<RequestProvider?>();
-    final unreadLoanUpdates =
-        (notificationProvider?.unseenLoanUpdateCount ?? 0) +
-        (requestProvider?.rejectedReturnCount(userId) ?? 0);
-    final loanBadgeCount =
-        unreadLoanUpdates + (requestProvider?.dueSoonCount(userId) ?? 0);
+    final loanBadgeCount = requestProvider?.unreadLoanTabCount(userId) ?? 0;
     final screens = [
       BrowseScreen(
         key: ValueKey(_browseRefreshCount),
@@ -178,7 +174,10 @@ class _MainShellState extends State<MainShell> {
         onProfileTap: () => _goToTab(_profileTabIndex),
         onNotificationTap: _openNotifications,
       ),
-      MyRequestsScreen(onBackTap: () => _goToTab(_homeTabIndex)),
+      MyRequestsScreen(
+        onBackTap: () => _goToTab(_homeTabIndex),
+        isVisible: _currentIndex == _loansTabIndex,
+      ),
       _hasOpenedMessages
           ? MessageScreen(
               onBackTap: () => _goToTab(
@@ -335,7 +334,7 @@ class _MainShellState extends State<MainShell> {
                           selected: _currentIndex == _loansTabIndex,
                           onTap: () => _goToTab(_loansTabIndex),
                           badgeCount: loanBadgeCount,
-                          badgeDescription: 'due soon or unread updates',
+                          badgeDescription: 'unread loan requests',
                         ),
                       ),
                       SizedBox(
@@ -395,9 +394,7 @@ class _NavigationRailBadgeIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: badgeCount > 0
-          ? '$badgeCount due soon or unread loan updates'
-          : null,
+      label: badgeCount > 0 ? '$badgeCount unread loan requests' : null,
       child: Stack(
         clipBehavior: Clip.none,
         children: [

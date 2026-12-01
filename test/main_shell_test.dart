@@ -250,30 +250,66 @@ void main() {
     expect(scrollable.position.pixels, 0);
   });
 
-  testWidgets('Loans shows a badge for unread loan updates', (tester) async {
-    await pumpMainShell(tester);
+  testWidgets('Loans nav badge mirrors unread tab badges and clears on exit', (
+    tester,
+  ) async {
+    const userId = 'unread-loans-user';
+    await pumpMainShell(
+      tester,
+      currentUser: UserModel(
+        id: userId,
+        fullName: 'Unread User',
+        email: 'unread@example.com',
+        role: UserRole.student,
+        idNumber: '12345678',
+      ),
+    );
+    await requests.submitRequest(
+      userId: userId,
+      equipmentId: 'camera-1',
+      equipmentName: 'Camera',
+      borrowerName: 'Unread User',
+      borrowDate: DateTime.now(),
+      returnDate: DateTime.now().add(const Duration(days: 2)),
+    );
+    await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
-
-    notifications.addNotification('Request approved', type: 'approved');
-    await tester.pump();
-
-    expect(find.byKey(const Key('loans-nav-badge')), findsOneWidget);
-    expect(find.text('1'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('loans-nav-badge')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Loans').last);
     await tester.pumpAndSettle();
-
-    expect(notifications.unseenLoanUpdateCount, 0);
-    expect(notifications.notificationPageNotifications.single.isRead, isFalse);
-    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('loans-back')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('dashboard-notification-badge')), findsNothing);
+    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
+
+    await tester.tap(find.text('Loans').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel request'), findsOneWidget);
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
   });
 
-  testWidgets('Loans badge counts items approaching their due date', (
+  testWidgets('Loan notifications alone do not add a separate nav badge', (
+    tester,
+  ) async {
+    await pumpMainShell(tester);
+    notifications.addNotification('Request approved', type: 'approved');
+    await tester.pump();
+
+    expect(notifications.unseenLoanUpdateCount, 1);
+    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
+  });
+
+  testWidgets('Loans nav badge counts unread tab items, not due reminders', (
     tester,
   ) async {
     const userId = 'due-user';
@@ -312,23 +348,25 @@ void main() {
     final badge = find.byKey(const Key('loans-nav-badge'));
     expect(badge, findsOneWidget);
     expect(
-      find.descendant(of: badge, matching: find.text('2')),
+      find.descendant(of: badge, matching: find.text('3')),
       findsOneWidget,
     );
+    expect(requests.overdueCount(userId), 0);
 
     await tester.tap(find.text('Loans').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('loans-tab-chip-pending')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('loans-back')));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('loans-nav-badge')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('loans-nav-badge')),
-        matching: find.text('2'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
+    await tester.tap(find.text('Loans').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing here yet.'), findsOneWidget);
   });
 
   testWidgets('Messages shows admin reply count and clears it when opened', (
@@ -343,7 +381,7 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const Key('messages-nav-badge')), findsOneWidget);
-    expect(find.byKey(const Key('loans-nav-badge')), findsOneWidget);
+    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
 
     await tester.tap(find.text('Messages'));
     await tester.pumpAndSettle();
@@ -355,7 +393,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('messages-nav-badge')), findsNothing);
-    expect(find.byKey(const Key('loans-nav-badge')), findsOneWidget);
+    expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
   });
 
   testWidgets('chat reply count does not appear on the Notification icon', (
