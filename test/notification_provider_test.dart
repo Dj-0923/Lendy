@@ -96,7 +96,7 @@ void main() {
       type: 'admin_chat_reply',
     );
     notifications.addNotification(
-      'Local Test Borrower successfully checked out the Camera.',
+      'The Camera was successfully checked out by Local Test Borrower.',
       type: 'checkout',
     );
     notifications.addNotification(
@@ -115,7 +115,7 @@ void main() {
       final notifications = NotificationProvider();
       addTearDown(notifications.dispose);
       notifications.addNotification(
-        'Test Borrower checked out the Camera.',
+        'The Camera was successfully checked out by Test Borrower.',
         type: 'checkout',
       );
 
@@ -215,7 +215,7 @@ void main() {
         type: 'admin_chat_reply',
       );
       notifications.addNotification(
-        'Test Borrower successfully checked out the Camera.',
+        'The Camera was successfully checked out by Test Borrower.',
         type: 'checkout',
       );
       notifications.addNotification(
@@ -263,7 +263,7 @@ void main() {
       type: 'admin_chat_reply',
     );
     notifications.addNotification(
-      'Test Borrower checked out the Camera.',
+      'The Camera was successfully checked out by Test Borrower.',
       type: 'checkout',
     );
     notifications.addNotification(

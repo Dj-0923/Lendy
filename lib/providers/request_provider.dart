@@ -3,8 +3,10 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/borrow_request_model.dart';
 import '../models/equipment_model.dart';
+import '../utils/checkout_system_message.dart';
 import 'equipment_provider.dart';
 
 enum LoanRequestTab { pending, approved, borrowed, history }
@@ -20,6 +22,9 @@ class RequestProvider extends ChangeNotifier {
   String? _userId;
   String? _errorMessage;
   bool _loanPageVisible = false;
+  LoanRequestTab? _visibleRequestTab;
+  bool _hasReceivedRequestSnapshot = false;
+  Future<void> _seenRequestVersionsLoad = Future<void>.value();
   final Set<String> _submittingEquipmentIds = {};
   int _localRequestGroupSequence = 0;
   final Map<LoanRequestTab, Set<String>> _seenRequestVersions = {
@@ -34,6 +39,7 @@ class RequestProvider extends ChangeNotifier {
   void setLoanPageVisible(bool visible) {
     if (_loanPageVisible == visible) return;
     _loanPageVisible = visible;
+    if (!visible) _visibleRequestTab = null;
     final userId = _userId;
     if (visible && userId != null) {
       unawaited(markRejectedReturnsSeen(userId));
@@ -52,9 +58,13 @@ class RequestProvider extends ChangeNotifier {
     _requestSubscription = null;
     _requests.clear();
     _errorMessage = null;
+    _hasReceivedRequestSnapshot = false;
     for (final versions in _seenRequestVersions.values) {
       versions.clear();
     }
+    _seenRequestVersionsLoad = userId == null
+        ? Future<void>.value()
+        : _loadSeenRequestVersions(userId);
 
     if (userId != null && _firestore != null) {
       // Keep each user's request history scoped to their own Firebase account.
@@ -73,8 +83,14 @@ class RequestProvider extends ChangeNotifier {
                   ..addAll(requests);
                 _errorMessage = null;
                 final userId = _userId;
+                final isInitialSnapshot = !_hasReceivedRequestSnapshot;
+                _hasReceivedRequestSnapshot = true;
                 if (_loanPageVisible && userId != null) {
                   unawaited(markRejectedReturnsSeen(userId));
+                  final visibleTab = _visibleRequestTab;
+                  if (isInitialSnapshot && visibleTab != null) {
+                    unawaited(markRequestTabSeen(userId, visibleTab));
+                  }
                 }
               } on FormatException catch (error) {
                 _errorMessage = 'Could not read your loan data: $error';
@@ -172,13 +188,52 @@ class RequestProvider extends ChangeNotifier {
     BorrowRequestModel request,
   ) => !_seenRequestVersions[tab]!.contains(_requestVersion(request));
 
-  void markRequestTabSeen(String userId, LoanRequestTab tab) {
+  Future<void> markRequestTabSeen(String userId, LoanRequestTab tab) async {
+    _visibleRequestTab = tab;
+    await _seenRequestVersionsLoad;
+    if (_userId != null && _userId != userId) return;
+
     final seenVersions = _seenRequestVersions[tab]!;
     final versions = _requestsForTab(userId, tab).map(_requestVersion).toSet();
     if (versions.every(seenVersions.contains)) return;
     seenVersions.addAll(versions);
     notifyListeners();
+
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = await preferences.setStringList(
+        _seenRequestVersionsKey(userId, tab),
+        seenVersions.toList(),
+      );
+      if (!saved) {
+        throw StateError('The seen loan updates could not be saved.');
+      }
+    } catch (error) {
+      _errorMessage = 'Could not save which loan updates you have seen: $error';
+      notifyListeners();
+    }
   }
+
+  Future<void> _loadSeenRequestVersions(String userId) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (_userId != userId) return;
+      for (final tab in LoanRequestTab.values) {
+        _seenRequestVersions[tab]!.addAll(
+          preferences.getStringList(_seenRequestVersionsKey(userId, tab)) ??
+              const <String>[],
+        );
+      }
+      notifyListeners();
+    } catch (error) {
+      if (_userId != userId) return;
+      _errorMessage = 'Could not load which loan updates you have seen: $error';
+      notifyListeners();
+    }
+  }
+
+  String _seenRequestVersionsKey(String userId, LoanRequestTab tab) =>
+      'loan_request_seen_${Uri.encodeComponent(userId)}_${tab.name}';
 
   List<BorrowRequestModel> _requestsForTab(String userId, LoanRequestTab tab) =>
       switch (tab) {
@@ -359,20 +414,22 @@ class RequestProvider extends ChangeNotifier {
         'returnedOn': null,
         'updatedAt': now.millisecondsSinceEpoch,
       });
-      _requests.add(
-        BorrowRequestModel(
-          id: document.id,
-          studentOrFacultyId: userId,
-          borrowerName: borrowerName,
-          equipmentId: equipmentId,
-          equipmentName: equipmentName,
-          requestedBorrowDate: borrowDate,
-          requestedReturnDate: returnDate,
-          durationType: durationType,
-          requestDate: now,
-          status: RequestStatus.pending,
-        ),
-      );
+      if (!_requests.any((request) => request.id == document.id)) {
+        _requests.add(
+          BorrowRequestModel(
+            id: document.id,
+            studentOrFacultyId: userId,
+            borrowerName: borrowerName,
+            equipmentId: equipmentId,
+            equipmentName: equipmentName,
+            requestedBorrowDate: borrowDate,
+            requestedReturnDate: returnDate,
+            durationType: durationType,
+            requestDate: now,
+            status: RequestStatus.pending,
+          ),
+        );
+      }
       notifyListeners();
     } finally {
       _submittingEquipmentIds.remove(submissionKey);
@@ -502,10 +559,70 @@ class RequestProvider extends ChangeNotifier {
     final now = DateTime.now();
 
     if (_firestore != null) {
-      await _firestore.collection('loans').doc(requestId).update({
-        'checkedOutAt': now.millisecondsSinceEpoch,
-        'updatedAt': now.millisecondsSinceEpoch,
+      final firestore = _firestore;
+      final borrowerUid = request.studentOrFacultyId;
+      final chatRef = firestore.collection('chats').doc(borrowerUid);
+      final accountRef = firestore.collection('accounts').doc(borrowerUid);
+      final snapshots = await Future.wait([chatRef.get(), accountRef.get()]);
+      final chatData = snapshots[0].data() ?? <String, dynamic>{};
+      final accountData = snapshots[1].data() ?? <String, dynamic>{};
+      final preferences = accountData['notificationPreferences'];
+      final requestUpdatesEnabled = preferences is Map<String, dynamic>
+          ? preferences['requestUpdatesEnabled'] != false
+          : true;
+      final text = buildCheckoutSystemMessage(
+        itemName: request.equipmentName,
+        borrowerName: request.borrowerName,
+        checkedOutAt: now,
+      );
+      final checkedOutAt = now.millisecondsSinceEpoch;
+      final messageRef = chatRef
+          .collection('messages')
+          .doc('checkout_$requestId');
+      final notificationRef = firestore
+          .collection('accounts')
+          .doc(borrowerUid)
+          .collection('notifications')
+          .doc('${requestId}_checked_out');
+      final batch = firestore.batch();
+
+      batch.update(firestore.collection('loans').doc(requestId), {
+        'checkedOutAt': checkedOutAt,
+        'updatedAt': checkedOutAt,
       });
+      batch.set(chatRef, {
+        'userId': borrowerUid,
+        'userName': chatData['userName'] is String
+            ? chatData['userName']
+            : request.borrowerName,
+        'userEmail': chatData['userEmail'] is String
+            ? chatData['userEmail']
+            : '',
+        'lastMessage': text,
+        'lastMessageAt': FieldValue.serverTimestamp(),
+        'lastSenderId': borrowerUid,
+        'lastSenderRole': 'user',
+      }, SetOptions(merge: true));
+      batch.set(messageRef, {
+        'senderId': 'system',
+        'senderName': 'Lendy',
+        'senderRole': 'system',
+        'text': text,
+        'loanId': requestId,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      if (requestUpdatesEnabled) {
+        batch.set(notificationRef, {
+          'id': '${requestId}_checked_out',
+          'loanId': requestId,
+          'type': 'checkout',
+          'title': 'Item checked out',
+          'message': text,
+          'isRead': false,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
     } else {
       request.status = RequestStatus.borrowed;
       request.checkedOutDate = now;

@@ -8,11 +8,13 @@ import 'package:lendy/providers/equipment_provider.dart';
 import 'package:lendy/providers/request_provider.dart';
 import 'package:lendy/screens/my_requests_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   testWidgets(
-    'new loan badges highlight the first visit and clear after leaving',
+    'viewing a loan tab clears existing updates and leaving clears new ones',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
       final user = UserModel(
         id: 'unread-borrower',
         fullName: 'Test Borrower',
@@ -66,13 +68,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<Text>(find.byKey(const Key('loans-tab-badge-pending')))
-            .data,
-        '1',
-      );
-      expect(find.text('NEW'), findsOneWidget);
+      expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
+      expect(find.text('NEW'), findsNothing);
 
       await submit('projector-1', 'Projector');
       await tester.pumpAndSettle();
@@ -80,9 +77,9 @@ void main() {
         tester
             .widget<Text>(find.byKey(const Key('loans-tab-badge-pending')))
             .data,
-        '2',
+        '1',
       );
-      expect(find.text('NEW'), findsNWidgets(2));
+      expect(find.text('NEW'), findsOneWidget);
 
       final chipRect = tester.getRect(
         find.byKey(const Key('loans-tab-chip-pending')),
@@ -105,6 +102,7 @@ void main() {
   testWidgets('Loans tabs follow the request, checkout, and return flow', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     final user = UserModel(
       id: 'borrower-1',
       fullName: 'Test Borrower',
@@ -157,14 +155,15 @@ void main() {
     expect(find.text('Camera'), findsOneWidget);
     expect(find.textContaining('Request date:'), findsOneWidget);
     expect(find.text('Cancel request'), findsOneWidget);
-    expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
+    expect(find.text('NEW'), findsNothing);
     await tester.tap(find.byKey(const Key('request-cancel-button')));
     await tester.pumpAndSettle();
     expect(find.text('Cancel request?'), findsOneWidget);
     await tester.tap(find.byKey(const Key('confirm-cancel-request')));
     await tester.pumpAndSettle();
     expect(request.status, RequestStatus.cancelled);
+    expect(find.text('Request cancelled.'), findsOneWidget);
     expect(find.byKey(const Key('loans-tab-badge-history')), findsOneWidget);
 
     await requests.submitRequest(
@@ -182,8 +181,8 @@ void main() {
     expect(find.byKey(const Key('loans-tab-badge-approved')), findsOneWidget);
     await tester.tap(find.text('Approved'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('loans-tab-badge-approved')), findsOneWidget);
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.byKey(const Key('loans-tab-badge-approved')), findsNothing);
+    expect(find.text('NEW'), findsNothing);
     expect(find.text('Check Out'), findsOneWidget);
     await tester.tap(find.text('Check Out'));
     await tester.pumpAndSettle();
@@ -197,15 +196,15 @@ void main() {
 
     await tester.tap(find.text('Borrowed'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
+    expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsNothing);
     expect(find.textContaining('Checkout date:'), findsOneWidget);
     expect(find.textContaining('Expected return:'), findsOneWidget);
     expect(find.text('Report Return'), findsOneWidget);
     await tester.tap(find.text('Report Return'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
+    expect(find.text('NEW'), findsNothing);
     expect(find.textContaining('Return Verification Pending'), findsOneWidget);
     expect(
       find.text('Your return is waiting for admin verification.'),

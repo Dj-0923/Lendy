@@ -3,6 +3,7 @@ import 'package:lendy/models/borrow_request_model.dart';
 import 'package:lendy/models/equipment_model.dart';
 import 'package:lendy/providers/equipment_provider.dart';
 import 'package:lendy/providers/request_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late EquipmentProvider equipment;
@@ -45,6 +46,65 @@ void main() {
     expect(pendingGroup.first.status, RequestStatus.cancelled);
     expect(approvedRequest.status, RequestStatus.approved);
   });
+
+  test('marking a loan tab read persists the seen request versions', () async {
+    SharedPreferences.setMockInitialValues({});
+    const userId = 'persisted-loan-reader';
+    await requests.submitRequest(
+      userId: userId,
+      borrowerName: 'Test User',
+      equipmentId: 'persisted-equipment',
+      equipmentName: 'Camera',
+      borrowDate: DateTime.now(),
+      returnDate: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    await requests.markRequestTabSeen(userId, LoanRequestTab.pending);
+
+    final preferences = await SharedPreferences.getInstance();
+    final request = requests.requestsForUser(userId).single;
+    expect(requests.unreadRequestCount(userId, LoanRequestTab.pending), 0);
+    expect(
+      preferences.getStringList(
+        'loan_request_seen_${Uri.encodeComponent(userId)}_pending',
+      ),
+      contains(
+        '${request.id}:${request.status.name}:'
+        '${request.activityDate.microsecondsSinceEpoch}:',
+      ),
+    );
+  });
+
+  test(
+    'saved seen loan versions restore after authentication reload',
+    () async {
+      const userId = 'restored-loan-reader';
+      final requestDate = DateTime(2026, 12, 2, 9);
+      final request = BorrowRequestModel(
+        id: 'restored-request',
+        studentOrFacultyId: userId,
+        borrowerName: 'Test User',
+        equipmentId: 'restored-equipment',
+        requestedBorrowDate: requestDate,
+        requestedReturnDate: requestDate.add(const Duration(days: 1)),
+        requestDate: requestDate,
+      );
+      SharedPreferences.setMockInitialValues({
+        'loan_request_seen_${Uri.encodeComponent(userId)}_pending': [
+          '${request.id}:${request.status.name}:'
+              '${request.activityDate.microsecondsSinceEpoch}:',
+        ],
+      });
+
+      requests.updateAuthentication(userId: userId);
+      await requests.markRequestTabSeen(userId, LoanRequestTab.pending);
+
+      expect(
+        requests.isUnreadRequest(userId, LoanRequestTab.pending, request),
+        isFalse,
+      );
+    },
+  );
 
   tearDown(() {
     requests.dispose();

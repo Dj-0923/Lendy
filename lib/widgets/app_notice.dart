@@ -63,11 +63,12 @@ class _NoticeCard extends StatelessWidget {
     };
 
     return Container(
+      key: const Key('app-notice-card'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: color,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.12),
@@ -85,7 +86,7 @@ class _NoticeCard extends StatelessWidget {
                 ? Text(
                     message,
                     style: const TextStyle(
-                      color: Color(0xFF26332F),
+                      color: Colors.white,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -96,8 +97,8 @@ class _NoticeCard extends StatelessWidget {
                     children: [
                       Text(
                         title!,
-                        style: TextStyle(
-                          color: color,
+                        style: const TextStyle(
+                          color: Colors.white,
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -105,8 +106,8 @@ class _NoticeCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         message,
-                        style: const TextStyle(
-                          color: Color(0xFF4F5B57),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.92),
                           fontSize: 12,
                         ),
                       ),

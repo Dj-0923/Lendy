@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/chat_image_compressor.dart';
+import '../utils/checkout_system_message.dart';
 import '../utils/responsive_layout.dart';
 import '../widgets/app_notice.dart';
 
@@ -656,6 +657,8 @@ class _MessageScreenState extends State<MessageScreen> {
     Map<String, dynamic> data,
     Timestamp? timestamp,
   ) {
+    final text = data['text'] as String? ?? '';
+    final checkoutSpan = checkoutMessageSpan(text);
     return Container(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * 0.82,
@@ -663,13 +666,15 @@ class _MessageScreenState extends State<MessageScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.fieldBorder.withValues(alpha: 0.35),
+        color: checkoutSpan == null
+            ? AppColors.fieldBorder.withValues(alpha: 0.35)
+            : const Color(0xFFE6F4EA),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (timestamp != null)
+          if (timestamp != null && checkoutSpan == null)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
@@ -680,13 +685,10 @@ class _MessageScreenState extends State<MessageScreen> {
                 ),
               ),
             ),
-          Text(
-            data['text'] as String? ?? '',
+          Text.rich(
+            checkoutSpan ?? TextSpan(text: text),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
           ),
         ],
       ),

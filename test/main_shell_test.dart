@@ -9,8 +9,13 @@ import 'package:lendy/providers/notification_provider.dart';
 import 'package:lendy/providers/request_provider.dart';
 import 'package:lendy/screens/main_shell.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   late AuthProvider auth;
   late EquipmentProvider equipment;
   late RequestProvider requests;
@@ -250,9 +255,7 @@ void main() {
     expect(scrollable.position.pixels, 0);
   });
 
-  testWidgets('Loans nav badge mirrors unread tab badges and clears on exit', (
-    tester,
-  ) async {
+  testWidgets('Loans badges clear when their tab is viewed', (tester) async {
     const userId = 'unread-loans-user';
     await pumpMainShell(
       tester,
@@ -284,7 +287,7 @@ void main() {
 
     await tester.tap(find.text('Loans').last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
     await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
     await tester.pumpAndSettle();
 
@@ -358,6 +361,7 @@ void main() {
     expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
     await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsNothing);
     await tester.tap(find.byKey(const Key('loans-tab-chip-pending')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('loans-back')));

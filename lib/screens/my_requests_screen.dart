@@ -1,4 +1,6 @@
 // lib/screens/my_requests_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/borrow_request_model.dart';
@@ -29,6 +31,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   LoanRequestTab _selectedTab = LoanRequestTab.pending;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.isVisible) _markTabRead(_selectedTab);
+    });
+  }
+
+  @override
   void didUpdateWidget(covariant MyRequestsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible && !widget.isVisible) {
@@ -37,18 +47,23 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _markTabRead(tab);
       });
+    } else if (!oldWidget.isVisible && widget.isVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _markTabRead(_selectedTab);
+      });
     }
   }
 
   void _markTabRead(LoanRequestTab tab) {
     final userId = context.read<AuthProvider>().currentUser?.id ?? '';
-    context.read<RequestProvider>().markRequestTabSeen(userId, tab);
+    unawaited(context.read<RequestProvider>().markRequestTabSeen(userId, tab));
   }
 
   void _visitTab(LoanRequestTab tab) {
     if (tab == _selectedTab) return;
     _markTabRead(_selectedTab);
     setState(() => _selectedTab = tab);
+    _markTabRead(tab);
   }
 
   @override
@@ -276,18 +291,25 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     _markTabRead(LoanRequestTab.borrowed);
     await _runRequestAction(
       () => context.read<RequestProvider>().reportReturn(request.id),
-      onSuccess: () => setState(() => _selectedTab = LoanRequestTab.pending),
+      onSuccess: () {
+        setState(() => _selectedTab = LoanRequestTab.pending);
+        _markTabRead(LoanRequestTab.pending);
+      },
     );
   }
 
   Future<void> _runRequestAction(
     Future<void> Function() action, {
     VoidCallback? onSuccess,
+    String? successMessage,
   }) async {
     try {
       await action();
       if (!mounted) return;
       onSuccess?.call();
+      if (successMessage != null) {
+        AppNotice.show(context, successMessage, type: AppNoticeType.success);
+      }
     } catch (error) {
       if (!mounted) return;
       AppNotice.show(
@@ -331,6 +353,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
     await _runRequestAction(
       () => context.read<RequestProvider>().cancelRequest(request.id),
+      successMessage: 'Request cancelled.',
     );
   }
 
