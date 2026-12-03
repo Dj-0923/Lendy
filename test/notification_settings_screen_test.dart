@@ -29,7 +29,7 @@ void main() {
     final card = tester.widget<Container>(
       find.byKey(const Key('app-notice-card')),
     );
-    expect((card.padding! as EdgeInsets).left, 0);
+    expect((card.padding! as EdgeInsets).left, 12);
     expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
     expect(
       tester.widget<Text>(find.text('Returns reminders off')).textAlign,

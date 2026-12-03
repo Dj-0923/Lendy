@@ -72,7 +72,7 @@ class _NoticeCard extends StatelessWidget {
 
     return Container(
       key: const Key('app-notice-card'),
-      padding: EdgeInsets.fromLTRB(flushLeft ? 0 : 16, 13, 16, 13),
+      padding: EdgeInsets.fromLTRB(flushLeft ? 12 : 16, 13, 16, 13),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(14),

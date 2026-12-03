@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lendy/models/equipment_model.dart';
 import 'package:lendy/models/user_model.dart';
 import 'package:lendy/providers/auth_provider.dart';
 import 'package:lendy/providers/equipment_provider.dart';
@@ -109,6 +110,58 @@ void main() {
     expect(find.text('Gender'), findsOneWidget);
     expect(find.text('BSIT'), findsOneWidget);
     expect(find.text('Department'), findsNothing);
+  });
+
+  testWidgets('Recent Borrowings shows cancelled requests', (tester) async {
+    final auth = await loginStudent(tester);
+    final equipment = EquipmentProvider(
+      initialEquipment: [
+        EquipmentModel(
+          id: 'camera-1',
+          name: 'Camera',
+          category: EquipmentCategory.camera,
+          location: 'Media Room',
+          status: EquipmentStatus.available,
+        ),
+      ],
+    );
+    final requests = RequestProvider(equipment);
+    addTearDown(auth.dispose);
+    addTearDown(equipment.dispose);
+    addTearDown(requests.dispose);
+
+    await requests.submitRequest(
+      userId: auth.currentUser!.id,
+      borrowerName: auth.currentUser!.fullName,
+      equipmentId: 'camera-1',
+      equipmentName: 'Camera',
+      borrowDate: DateTime.now(),
+      returnDate: DateTime.now().add(const Duration(days: 2)),
+    );
+    final request = requests.requestsForUser(auth.currentUser!.id).single;
+    await requests.cancelRequest(request.id);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider.value(value: equipment),
+          ChangeNotifierProvider.value(value: requests),
+        ],
+        child: const MaterialApp(home: ProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Recent Borrowings'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.text('Recent Borrowings'), findsOneWidget);
+    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Cancelled'), findsOneWidget);
+    expect(find.textContaining('Cancelled on'), findsOneWidget);
   });
 
   testWidgets('borrowing summary values use their status colors', (

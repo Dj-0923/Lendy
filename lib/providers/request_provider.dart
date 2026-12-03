@@ -22,8 +22,6 @@ class RequestProvider extends ChangeNotifier {
   String? _userId;
   String? _errorMessage;
   bool _loanPageVisible = false;
-  LoanRequestTab? _visibleRequestTab;
-  bool _hasReceivedRequestSnapshot = false;
   Future<void> _seenRequestVersionsLoad = Future<void>.value();
   final Set<String> _submittingEquipmentIds = {};
   int _localRequestGroupSequence = 0;
@@ -39,7 +37,6 @@ class RequestProvider extends ChangeNotifier {
   void setLoanPageVisible(bool visible) {
     if (_loanPageVisible == visible) return;
     _loanPageVisible = visible;
-    if (!visible) _visibleRequestTab = null;
     final userId = _userId;
     if (visible && userId != null) {
       unawaited(markRejectedReturnsSeen(userId));
@@ -58,7 +55,6 @@ class RequestProvider extends ChangeNotifier {
     _requestSubscription = null;
     _requests.clear();
     _errorMessage = null;
-    _hasReceivedRequestSnapshot = false;
     for (final versions in _seenRequestVersions.values) {
       versions.clear();
     }
@@ -83,14 +79,8 @@ class RequestProvider extends ChangeNotifier {
                   ..addAll(requests);
                 _errorMessage = null;
                 final userId = _userId;
-                final isInitialSnapshot = !_hasReceivedRequestSnapshot;
-                _hasReceivedRequestSnapshot = true;
                 if (_loanPageVisible && userId != null) {
                   unawaited(markRejectedReturnsSeen(userId));
-                  final visibleTab = _visibleRequestTab;
-                  if (isInitialSnapshot && visibleTab != null) {
-                    unawaited(markRequestTabSeen(userId, visibleTab));
-                  }
                 }
               } on FormatException catch (error) {
                 _errorMessage = 'Could not read your loan data: $error';
@@ -189,7 +179,6 @@ class RequestProvider extends ChangeNotifier {
   ) => !_seenRequestVersions[tab]!.contains(_requestVersion(request));
 
   Future<void> markRequestTabSeen(String userId, LoanRequestTab tab) async {
-    _visibleRequestTab = tab;
     await _seenRequestVersionsLoad;
     if (_userId != null && _userId != userId) return;
 
@@ -303,7 +292,7 @@ class RequestProvider extends ChangeNotifier {
     }
   }
 
-  /// Active or returned borrowings, most recent first, for the profile history.
+  /// Recent active, returned, or cancelled borrowing activity for the profile.
   List<BorrowRequestModel> recentBorrowings(String userId, {int limit = 3}) {
     final list =
         requestsForUser(userId)
@@ -312,7 +301,8 @@ class RequestProvider extends ChangeNotifier {
                   r.status == RequestStatus.approved ||
                   r.status == RequestStatus.borrowed ||
                   r.status == RequestStatus.returnPending ||
-                  r.status == RequestStatus.returned,
+                  r.status == RequestStatus.returned ||
+                  r.status == RequestStatus.cancelled,
             )
             .toList()
           ..sort((a, b) {
@@ -660,6 +650,7 @@ class RequestProvider extends ChangeNotifier {
     } else {
       for (final member in group) {
         member.status = RequestStatus.cancelled;
+        member.activityDate = DateTime.now();
       }
       notifyListeners();
     }

@@ -427,12 +427,15 @@ class _RecentBorrowingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isReturned = request.status == RequestStatus.returned;
+    final isCancelled = request.status == RequestStatus.cancelled;
     final displayedStatus = request.status == RequestStatus.approved
         ? RequestStatus.borrowed
         : request.status;
 
     final subtitle = isReturned
         ? 'Returned on ${formatFullDate(request.returnedDate ?? request.requestDate)}'
+        : isCancelled
+        ? 'Cancelled on ${formatFullDate(request.activityDate)}'
         : 'Borrowed on ${formatFullDate(request.checkedOutDate ?? request.requestDate)} - '
               'Due on ${formatFullDate(request.requestedReturnDate)}';
 

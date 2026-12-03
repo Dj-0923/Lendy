@@ -31,14 +31,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   LoanRequestTab _selectedTab = LoanRequestTab.pending;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.isVisible) _markTabRead(_selectedTab);
-    });
-  }
-
-  @override
   void didUpdateWidget(covariant MyRequestsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isVisible && !widget.isVisible) {
@@ -46,10 +38,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       _selectedTab = LoanRequestTab.pending;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _markTabRead(tab);
-      });
-    } else if (!oldWidget.isVisible && widget.isVisible) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _markTabRead(_selectedTab);
       });
     }
   }
@@ -63,7 +51,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     if (tab == _selectedTab) return;
     _markTabRead(_selectedTab);
     setState(() => _selectedTab = tab);
-    _markTabRead(tab);
   }
 
   @override
@@ -292,8 +279,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     await _runRequestAction(
       () => context.read<RequestProvider>().reportReturn(request.id),
       onSuccess: () {
+        _markTabRead(LoanRequestTab.borrowed);
         setState(() => _selectedTab = LoanRequestTab.pending);
-        _markTabRead(LoanRequestTab.pending);
       },
     );
   }
@@ -335,35 +322,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
         contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 4),
         actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-        title: const Row(
-          children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Color(0xFFFFEEEE),
-                shape: BoxShape.circle,
-              ),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Icon(
-                  Icons.warning_amber_rounded,
-                  color: AppColors.danger,
-                  size: 25,
-                ),
-              ),
-            ),
-            SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                'Cancel request?',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+        title: const Text(
+          'Cancel request?',
+          style: TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         content: Text(
           pendingItemCount > 1

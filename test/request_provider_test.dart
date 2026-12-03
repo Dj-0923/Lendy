@@ -249,6 +249,23 @@ void main() {
     ]);
   });
 
+  test('recent borrowings includes cancelled requests', () async {
+    const userId = 'cancelled-profile-user';
+    await requests.submitRequest(
+      userId: userId,
+      borrowerName: 'Test User',
+      equipmentId: 'cancelled-equipment',
+      equipmentName: 'Camera',
+      borrowDate: DateTime.now(),
+      returnDate: DateTime.now().add(const Duration(days: 2)),
+    );
+    final request = requests.requestsForUser(userId).single;
+
+    await requests.cancelRequest(request.id);
+
+    expect(requests.recentBorrowings(userId), contains(request));
+  });
+
   test(
     'borrowing records belong only to the user who submitted them',
     () async {

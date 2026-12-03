@@ -255,7 +255,7 @@ void main() {
     expect(scrollable.position.pixels, 0);
   });
 
-  testWidgets('Loans badges clear when their tab is viewed', (tester) async {
+  testWidgets('Loans badges clear when leaving their tab', (tester) async {
     const userId = 'unread-loans-user';
     await pumpMainShell(
       tester,
@@ -287,7 +287,7 @@ void main() {
 
     await tester.tap(find.text('Loans').last);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
     await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
     await tester.pumpAndSettle();
 
@@ -361,7 +361,7 @@ void main() {
     expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
     await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsNothing);
+    expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
     await tester.tap(find.byKey(const Key('loans-tab-chip-pending')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('loans-back')));

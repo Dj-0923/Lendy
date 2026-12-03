@@ -29,7 +29,7 @@ void main() {
     );
     final decoration = card.decoration! as BoxDecoration;
     expect(decoration.color, const Color(0xFF22845A));
-    expect(card.padding, const EdgeInsets.fromLTRB(0, 13, 16, 13));
+    expect(card.padding, const EdgeInsets.fromLTRB(12, 13, 16, 13));
     expect(
       tester.widget<Text>(find.text('Request submitted.')).textAlign,
       TextAlign.left,
