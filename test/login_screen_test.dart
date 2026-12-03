@@ -23,6 +23,10 @@ void main() {
     expect(find.text('Lendy'), findsOneWidget);
     expect(find.text('Campus Access'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Forgot password?')).style?.decoration,
+      isNot(TextDecoration.underline),
+    );
     expect(tester.takeException(), isNull);
   });
 }

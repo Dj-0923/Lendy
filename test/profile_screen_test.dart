@@ -76,6 +76,7 @@ void main() {
     final auth = await loginFaculty(tester);
     await pumpProfile(tester, auth);
 
+    expect(tester.getSize(find.byKey(const Key('simple-header'))).height, 72);
     expect(find.text('Account role'), findsOneWidget);
     expect(find.text('ID No.'), findsOneWidget);
     expect(find.text('FAC-001'), findsOneWidget);

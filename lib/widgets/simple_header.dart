@@ -8,6 +8,7 @@ class SimpleHeader extends StatelessWidget {
   final VoidCallback? onBack;
   final bool showBackButton;
   final Widget? trailing;
+  final bool compact;
 
   const SimpleHeader({
     super.key,
@@ -15,6 +16,7 @@ class SimpleHeader extends StatelessWidget {
     this.onBack,
     this.showBackButton = true,
     this.trailing,
+    this.compact = false,
   });
 
   @override
@@ -22,8 +24,14 @@ class SimpleHeader extends StatelessWidget {
     final statusBarHeight = MediaQuery.of(context).padding.top;
 
     return Container(
+      key: const Key('simple-header'),
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(12, statusBarHeight + 20, 20, 20),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        statusBarHeight + (compact ? 12 : 20),
+        20,
+        compact ? 12 : 20,
+      ),
       color: AppColors.primary,
       child: Row(
         children: [

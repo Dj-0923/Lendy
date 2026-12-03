@@ -16,6 +16,7 @@ class AppNotice {
     AppNoticeType type = AppNoticeType.info,
     String? title,
     Duration duration = defaultDuration,
+    bool flushLeft = true,
   }) {
     final messenger = context == null
         ? messengerKey.currentState
@@ -26,7 +27,12 @@ class AppNotice {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: _NoticeCard(message: message, title: title, type: type),
+          content: _NoticeCard(
+            message: message,
+            title: title,
+            type: type,
+            flushLeft: flushLeft,
+          ),
           duration: duration,
           behavior: SnackBarBehavior.floating,
           backgroundColor: Colors.transparent,
@@ -43,11 +49,13 @@ class _NoticeCard extends StatelessWidget {
     required this.message,
     required this.title,
     required this.type,
+    required this.flushLeft,
   });
 
   final String message;
   final String? title;
   final AppNoticeType type;
+  final bool flushLeft;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +72,7 @@ class _NoticeCard extends StatelessWidget {
 
     return Container(
       key: const Key('app-notice-card'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      padding: EdgeInsets.fromLTRB(flushLeft ? 0 : 16, 13, 16, 13),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(14),
@@ -79,12 +87,15 @@ class _NoticeCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 11),
+          if (!flushLeft) ...[
+            Icon(icon, color: color, size: 22),
+            const SizedBox(width: 11),
+          ],
           Expanded(
             child: title == null
                 ? Text(
                     message,
+                    textAlign: TextAlign.left,
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 13,
@@ -106,6 +117,7 @@ class _NoticeCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         message,
+                        textAlign: TextAlign.left,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.92),
                           fontSize: 12,

@@ -29,7 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const SimpleHeader(title: 'Settings'),
+          const SimpleHeader(title: 'Settings', compact: true),
           Expanded(
             child: ResponsiveContent(
               child: ListView(

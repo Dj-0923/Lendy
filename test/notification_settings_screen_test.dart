@@ -26,6 +26,15 @@ void main() {
     await tester.tap(find.byType(Switch).at(1));
     await tester.pumpAndSettle();
     expect(find.text('Returns reminders off'), findsOneWidget);
+    final card = tester.widget<Container>(
+      find.byKey(const Key('app-notice-card')),
+    );
+    expect((card.padding! as EdgeInsets).left, 0);
+    expect(find.byIcon(Icons.info_outline_rounded), findsNothing);
+    expect(
+      tester.widget<Text>(find.text('Returns reminders off')).textAlign,
+      TextAlign.left,
+    );
 
     await tester.tap(find.byType(Switch).at(0));
     await tester.pumpAndSettle();

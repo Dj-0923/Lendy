@@ -113,6 +113,7 @@ class ProfileScreen extends StatelessWidget {
         children: [
           SimpleHeader(
             title: 'Profile',
+            compact: true,
             onBack: onBack,
             showBackButton: onBack != null,
             trailing: IconButton(

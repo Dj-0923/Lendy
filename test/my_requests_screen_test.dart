@@ -160,6 +160,10 @@ void main() {
     await tester.tap(find.byKey(const Key('request-cancel-button')));
     await tester.pumpAndSettle();
     expect(find.text('Cancel request?'), findsOneWidget);
+    expect(find.byKey(const Key('cancel-request-dialog')), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Keep request'), findsOneWidget);
+    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.byKey(const Key('confirm-cancel-request')), findsOneWidget);
     await tester.tap(find.byKey(const Key('confirm-cancel-request')));
     await tester.pumpAndSettle();
     expect(request.status, RequestStatus.cancelled);

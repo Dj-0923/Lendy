@@ -102,7 +102,11 @@ class NotificationSettingsScreen extends StatelessWidget {
   }
 
   void _showPreferenceNotice(BuildContext context, String label, bool enabled) {
-    AppNotice.show(context, '$label ${enabled ? 'on' : 'off'}');
+    AppNotice.show(
+      context,
+      '$label ${enabled ? 'on' : 'off'}',
+      flushLeft: true,
+    );
   }
 }
 

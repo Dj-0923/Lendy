@@ -15,6 +15,7 @@ void main() {
       ),
     );
 
+    expect(tester.getSize(find.byKey(const Key('simple-header'))).height, 72);
     await tester.tap(find.text('Logout'));
     await tester.pumpAndSettle();
 
