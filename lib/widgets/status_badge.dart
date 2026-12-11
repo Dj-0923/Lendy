@@ -64,24 +64,22 @@ class StatusBadge extends StatelessWidget {
     if (value.contains('available') ||
         value.contains('approved') ||
         value.contains('active') ||
+        value.contains('reserved') ||
         value.contains('returned')) {
       return Icons.check_rounded;
     }
     if (value.contains('borrowed') || value.contains('borrowing')) {
-      return Icons.shield_outlined;
+      return Icons.verified_user_outlined;
     }
-    if (value.contains('pending') ||
-        value.contains('return verification') ||
-        value.contains('reserved')) {
-      return Icons.schedule_rounded;
+    if (value.contains('return verification')) {
+      return Icons.undo_rounded;
     }
     if (value.contains('rejected') ||
         value.contains('revoked') ||
-        value.contains('cancelled') ||
         value.contains('overdue') ||
         value.contains('maintenance')) {
-      return Icons.priority_high_rounded;
+      return Icons.warning_amber_outlined;
     }
-    return Icons.circle_rounded;
+    return Icons.schedule_rounded;
   }
 }

@@ -34,6 +34,38 @@ void main() {
     expect(find.byType(MenuAnchor), findsNWidgets(4));
   });
 
+  testWidgets('name fields require first and last names but not middle name', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => AuthProvider.forTesting(),
+        child: const MaterialApp(home: RequestAccountScreen()),
+      ),
+    );
+
+    final firstName = tester.widget<AppTextField>(
+      find.byWidgetPredicate(
+        (widget) => widget is AppTextField && widget.label == 'First name',
+      ),
+    );
+    final middleName = tester.widget<AppTextField>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppTextField && widget.label == 'Middle name (optional)',
+      ),
+    );
+    final lastName = tester.widget<AppTextField>(
+      find.byWidgetPredicate(
+        (widget) => widget is AppTextField && widget.label == 'Last name',
+      ),
+    );
+
+    expect(firstName.validator?.call(''), 'First name is required');
+    expect(middleName.validator, isNull);
+    expect(lastName.validator?.call(''), 'Last name is required');
+  });
+
   testWidgets('successful request confirms submission then returns to sign in', (
     tester,
   ) async {
@@ -58,6 +90,8 @@ void main() {
 
     Future<void> selectFirstOption(String label) async {
       final dropdown = find.byTooltip('Select $label');
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
       await tester.ensureVisible(dropdown);
       await tester.tap(dropdown);
       await tester.pumpAndSettle();
@@ -65,7 +99,9 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await enterField('e.g. Juan Dela Cruz', 'Juan Dela Cruz');
+    await enterField('e.g. Juan', 'Juan');
+    await enterField('e.g. Santos', 'Santos');
+    await enterField('e.g. Dela Cruz', 'Dela Cruz');
     await enterField('e.g. 20243781', '20243781');
     await selectFirstOption('Gender');
     await selectFirstOption('Year level');
@@ -307,6 +343,7 @@ void main() {
       ),
     );
 
+    await tester.ensureVisible(find.byTooltip('Select Year level'));
     await tester.tap(find.byTooltip('Select Year level'));
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNWidgets(5));
@@ -316,6 +353,7 @@ void main() {
 
     await tester.tap(find.text('1').last);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Select Block'));
     await tester.tap(find.byTooltip('Select Block'));
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNWidgets(11));

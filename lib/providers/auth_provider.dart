@@ -483,7 +483,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<RequestAccountResult> requestAccount({
-    required String fullName,
+    required String firstName,
+    required String middleName,
+    required String lastName,
     required String email,
     required UserRole role,
     required String idNumber,
@@ -499,7 +501,14 @@ class AuthProvider extends ChangeNotifier {
     _accountRequestInProgress = true;
     try {
       final requestData = <String, Object?>{
-        'fullName': fullName.trim(),
+        'fullName': [
+          firstName.trim(),
+          middleName.trim(),
+          lastName.trim(),
+        ].where((part) => part.isNotEmpty).join(' '),
+        'firstName': firstName.trim(),
+        'middleName': middleName.trim(),
+        'lastName': lastName.trim(),
         'email': email.trim().toLowerCase(),
         'role': role.name,
         'idNumber': idNumber.trim(),
@@ -613,6 +622,11 @@ class AuthProvider extends ChangeNotifier {
 
       await _firestore!.collection('accounts').doc(user.uid).update({
         'name': normalizedName,
+        if (normalizedName != _currentUser!.fullName) ...{
+          'firstName': FieldValue.delete(),
+          'middleName': FieldValue.delete(),
+          'lastName': FieldValue.delete(),
+        },
         'gender': gender,
         'college': college,
         'course': college ?? '',

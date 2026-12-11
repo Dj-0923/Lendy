@@ -57,6 +57,7 @@ class NotificationProvider extends ChangeNotifier {
     'return_rejected',
     'returned',
     'checkout',
+    'due_now',
     'due_reminder',
     'due_today',
     'overdue',
@@ -117,6 +118,7 @@ class NotificationProvider extends ChangeNotifier {
       'reservation_cancelled' ||
       'return_rejected' ||
       'returned' ||
+      'due_now' ||
       'due_reminder' ||
       'due_today' ||
       'overdue' => activePage == 'loans' || activePage == 'notifications',
@@ -132,10 +134,12 @@ class NotificationProvider extends ChangeNotifier {
     final type = message.data['type']?.toString() ?? '';
     if (shouldSuppressForegroundNotification(type)) {
       final notificationId = message.data['notificationId']?.toString();
+      final isViewingLoans = _currentActivePage == 'loans';
       final isVisibleInNotificationFeed =
           _currentActivePage == 'notifications' &&
           _notificationPageTypes.contains(type);
-      if (!isVisibleInNotificationFeed &&
+      if (!isViewingLoans &&
+          !isVisibleInNotificationFeed &&
           notificationId != null &&
           notificationId.isNotEmpty) {
         unawaited(markNotificationReadById(notificationId));
@@ -275,7 +279,7 @@ class NotificationProvider extends ChangeNotifier {
               ..addAll(snapshot.docs.map(_notificationFromDocument));
             _errorMessage = null;
             notifyListeners();
-            if (_isViewingLoanNotifications) {
+            if (_currentActivePage == 'notifications') {
               unawaited(markNotificationPageSeen());
             }
           },
@@ -300,9 +304,6 @@ class NotificationProvider extends ChangeNotifier {
       isSeen: data['isSeen'] == true || data['isRead'] == true,
     );
   }
-
-  bool get _isViewingLoanNotifications =>
-      _currentActivePage == 'loans' || _currentActivePage == 'notifications';
 
   Future<void> _syncPushRegistration(String userId) async {
     final messaging = _messaging;
@@ -466,10 +467,8 @@ class NotificationProvider extends ChangeNotifier {
       _markNotificationsReadForTypes({'assistant_reply'});
 
   Future<void> markNotificationPageSeen() {
-    final visibleTypes = _currentActivePage == 'loans'
-        ? _notificationPageTypes.difference({'checkout'})
-        : _notificationPageTypes;
-    return _markNotificationsSeenForTypes(visibleTypes);
+    if (_currentActivePage == 'loans') return Future<void>.value();
+    return _markNotificationsSeenForTypes(_notificationPageTypes);
   }
 
   Future<void> markNotificationPageRead() =>

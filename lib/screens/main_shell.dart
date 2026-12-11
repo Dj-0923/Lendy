@@ -66,12 +66,6 @@ class _MainShellState extends State<MainShell> {
 
   void _goToTab(int index) {
     final changedTab = _currentIndex != index;
-    if (index == _loansTabIndex || index == _notificationsTabIndex) {
-      unawaited(
-        context.read<NotificationProvider?>()?.markNotificationPageSeen() ??
-            Future<void>.value(),
-      );
-    }
     if (index == _messagesTabIndex) {
       _hasOpenedMessages = true;
       unawaited(
@@ -98,6 +92,12 @@ class _MainShellState extends State<MainShell> {
       });
     }
     _updateNotificationPage();
+    if (index == _notificationsTabIndex) {
+      unawaited(
+        context.read<NotificationProvider?>()?.markNotificationPageSeen() ??
+            Future<void>.value(),
+      );
+    }
   }
 
   void _openNotifications() => _goToTab(_notificationsTabIndex);

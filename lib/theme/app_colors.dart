@@ -1,7 +1,7 @@
 // lib/theme/app_colors.dart
 import 'package:flutter/material.dart';
 
-/// Central color palette matching the "Lendy Campus Access" design.
+/// Central color palette matching the Lendy mobile design.
 class AppColors {
   AppColors._();
 

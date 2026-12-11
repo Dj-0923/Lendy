@@ -310,11 +310,12 @@ class RequestCard extends StatelessWidget {
               key: const Key('request-cancel-button'),
               width: double.infinity,
               height: 42,
-              child: OutlinedButton(
+              child: FilledButton(
                 onPressed: onCancel,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.danger,
-                  side: const BorderSide(color: AppColors.danger),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -534,11 +535,12 @@ class GroupedRequestCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 42,
-              child: OutlinedButton(
+              child: FilledButton(
                 onPressed: onCancel,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.danger,
-                  side: const BorderSide(color: AppColors.danger),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.danger,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),

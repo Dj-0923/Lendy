@@ -61,6 +61,10 @@ void main() {
       isTrue,
     );
     expect(
+      notifications.shouldSuppressForegroundNotification('due_now'),
+      isTrue,
+    );
+    expect(
       notifications.shouldSuppressForegroundNotification('admin_chat_reply'),
       isFalse,
     );
@@ -72,6 +76,10 @@ void main() {
     );
     expect(
       notifications.shouldSuppressForegroundNotification('approved'),
+      isTrue,
+    );
+    expect(
+      notifications.shouldSuppressForegroundNotification('due_now'),
       isTrue,
     );
 
@@ -110,7 +118,7 @@ void main() {
   });
 
   test(
-    'checkout notification stays unread until its message or feed is opened',
+    'viewing Loans does not mark notification feed updates as seen',
     () async {
       final notifications = NotificationProvider();
       addTearDown(notifications.dispose);
@@ -118,16 +126,20 @@ void main() {
         'The Camera was successfully checked out by Test Borrower.',
         type: 'checkout',
       );
+      notifications.addNotification(
+        'Your request was approved.',
+        type: 'approved',
+      );
 
       notifications.setActivePage('loans');
       await notifications.markNotificationPageSeen();
       expect(notifications.unreadAdminChatCount, 1);
-      expect(notifications.unseenLoanUpdateCount, 1);
+      expect(notifications.unseenLoanUpdateCount, 2);
 
       notifications.setActivePage('messages');
       await notifications.markAdminChatNotificationsRead();
       expect(notifications.unreadAdminChatCount, 0);
-      expect(notifications.unseenLoanUpdateCount, 0);
+      expect(notifications.unseenLoanUpdateCount, 1);
     },
   );
 
@@ -230,12 +242,13 @@ void main() {
         'Your item is due tomorrow.',
         type: 'due_reminder',
       );
+      notifications.addNotification('Projector is due now.', type: 'due_now');
 
       expect(
         notifications.notificationPageNotifications.map((item) => item.type),
-        containsAll(['checkout', 'approved', 'due_reminder']),
+        containsAll(['checkout', 'approved', 'due_reminder', 'due_now']),
       );
-      expect(notifications.notificationPageNotifications, hasLength(3));
+      expect(notifications.notificationPageNotifications, hasLength(4));
 
       await notifications.markNotificationPageSeen();
       expect(notifications.unseenLoanUpdateCount, 0);
@@ -245,7 +258,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(notifications.unreadCount, 5);
+      expect(notifications.unreadCount, 6);
 
       await notifications.markNotificationPageRead();
       expect(notifications.unreadAdminChatCount, 1);

@@ -208,7 +208,11 @@ void main() {
       durationType: BorrowDurationType.hours,
     );
 
-    expect(requests.overdueCount(userId), 2);
+    final dueTodayAtSix = DateTime(today.year, today.month, today.day, 6);
+    expect(
+      requests.overdueCount(userId),
+      dueTodayAtSix.isBefore(DateTime.now()) ? 3 : 2,
+    );
     expect(requests.currentBorrowedCount(userId), 4);
   });
 
@@ -325,6 +329,11 @@ void main() {
       returnDate: borrowDate.add(const Duration(days: 14)),
     );
 
+    expect(
+      requests.requestsForUser('two-week-user').single.requestedReturnDate,
+      DateTime(2026, 12, 10, 6),
+    );
+
     await expectLater(
       requests.submitRequest(
         userId: 'two-week-user',
@@ -401,7 +410,11 @@ void main() {
       isTrue,
     );
     expect(
-      group.every((request) => request.requestedReturnDate == returnDate),
+      group.every(
+        (request) =>
+            request.requestedReturnDate ==
+            DateTime(returnDate.year, returnDate.month, returnDate.day, 6),
+      ),
       isTrue,
     );
 

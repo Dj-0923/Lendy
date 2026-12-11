@@ -312,6 +312,34 @@ void main() {
     expect(find.byKey(const Key('loans-nav-badge')), findsNothing);
   });
 
+  testWidgets('opening Loans does not clear the Notification button badge', (
+    tester,
+  ) async {
+    await pumpMainShell(tester);
+    notifications.addNotification('Request approved', type: 'approved');
+    await tester.pump();
+
+    expect(
+      find.byKey(const Key('dashboard-notification-badge')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Loans').last);
+    await tester.pumpAndSettle();
+    expect(notifications.unseenLoanUpdateCount, 1);
+
+    await tester.tap(find.byKey(const Key('loans-back')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('dashboard-notification-badge')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('dashboard-notifications')));
+    await tester.pumpAndSettle();
+    expect(notifications.unseenLoanUpdateCount, 0);
+  });
+
   testWidgets('Loans nav badge counts unread tab items, not due reminders', (
     tester,
   ) async {

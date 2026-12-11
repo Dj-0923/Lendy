@@ -24,7 +24,9 @@ class RequestAccountScreen extends StatefulWidget {
 class _RequestAccountScreenState extends State<RequestAccountScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailFieldKey = GlobalKey<FormFieldState<String>>();
-  final _fullNameController = TextEditingController();
+  final _firstNameController = TextEditingController();
+  final _middleNameController = TextEditingController();
+  final _lastNameController = TextEditingController();
   final _idNumberController = TextEditingController();
   final _emailController = TextEditingController();
 
@@ -49,7 +51,9 @@ class _RequestAccountScreenState extends State<RequestAccountScreen> {
 
   @override
   void dispose() {
-    _fullNameController.dispose();
+    _firstNameController.dispose();
+    _middleNameController.dispose();
+    _lastNameController.dispose();
     _idNumberController.dispose();
     _emailController.dispose();
     super.dispose();
@@ -85,7 +89,9 @@ class _RequestAccountScreenState extends State<RequestAccountScreen> {
 
     setState(() => _isLoading = true);
     final result = await context.read<AuthProvider>().requestAccount(
-      fullName: _fullNameController.text,
+      firstName: _firstNameController.text,
+      middleName: _middleNameController.text,
+      lastName: _lastNameController.text,
       email: _emailController.text,
       role: _selectedRole,
       idNumber: _idNumberController.text,
@@ -248,11 +254,23 @@ class _RequestAccountScreenState extends State<RequestAccountScreen> {
                     ),
                     const SizedBox(height: 16),
                     AppTextField(
-                      label: 'Full name',
-                      hint: 'e.g. Juan Dela Cruz',
-                      icon: Icons.person_outline,
-                      controller: _fullNameController,
-                      validator: (v) => _required(v, 'Full name'),
+                      label: 'First name',
+                      hint: 'e.g. Juan',
+                      controller: _firstNameController,
+                      validator: (v) => _required(v, 'First name'),
+                    ),
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      label: 'Middle name (optional)',
+                      hint: 'e.g. Santos',
+                      controller: _middleNameController,
+                    ),
+                    const SizedBox(height: 12),
+                    AppTextField(
+                      label: 'Last name',
+                      hint: 'e.g. Dela Cruz',
+                      controller: _lastNameController,
+                      validator: (v) => _required(v, 'Last name'),
                     ),
                     const SizedBox(height: 16),
                     Row(

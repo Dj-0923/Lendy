@@ -2,10 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lendy/models/equipment_model.dart';
 import 'package:lendy/theme/app_colors.dart';
+import 'package:lendy/utils/status_style.dart';
 import 'package:lendy/widgets/equipment_card.dart';
 import 'package:lendy/widgets/status_badge.dart';
 
 void main() {
+  testWidgets('equipment status icons match the Admin inventory mapping', (
+    tester,
+  ) async {
+    const statusIcons = <EquipmentStatus, IconData>{
+      EquipmentStatus.available: Icons.check_rounded,
+      EquipmentStatus.reserved: Icons.check_rounded,
+      EquipmentStatus.borrowed: Icons.verified_user_outlined,
+      EquipmentStatus.maintenance: Icons.warning_amber_outlined,
+    };
+
+    for (final entry in statusIcons.entries) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatusBadge(style: equipmentStatusStyle(entry.key)),
+          ),
+        ),
+      );
+
+      expect(find.byIcon(entry.value), findsOneWidget);
+    }
+  });
+
   test('equipment model reads optional brand and details fields', () {
     final equipment = EquipmentModel.fromFirestore(
       documentId: 'EQ-014',

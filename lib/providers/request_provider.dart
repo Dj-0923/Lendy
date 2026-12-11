@@ -25,6 +25,7 @@ class RequestProvider extends ChangeNotifier {
   Future<void> _seenRequestVersionsLoad = Future<void>.value();
   final Set<String> _submittingEquipmentIds = {};
   int _localRequestGroupSequence = 0;
+  static const int _dayBasedDueHour = 6;
   final Map<LoanRequestTab, Set<String>> _seenRequestVersions = {
     for (final tab in LoanRequestTab.values) tab: <String>{},
   };
@@ -332,6 +333,12 @@ class RequestProvider extends ChangeNotifier {
       if (r.durationType == BorrowDurationType.hours) {
         return r.requestedReturnDate.isBefore(now);
       }
+      if (r.requestedReturnDate.hour != 0 ||
+          r.requestedReturnDate.minute != 0 ||
+          r.requestedReturnDate.second != 0 ||
+          r.requestedReturnDate.millisecond != 0) {
+        return r.requestedReturnDate.isBefore(now);
+      }
       return DateUtils.dateOnly(r.requestedReturnDate).isBefore(today);
     }).length;
   }
@@ -354,9 +361,10 @@ class RequestProvider extends ChangeNotifier {
     required DateTime returnDate,
     BorrowDurationType durationType = BorrowDurationType.days,
   }) async {
+    final effectiveReturnDate = _returnDateAtDueTime(returnDate, durationType);
     _validateLoanPeriod(
       borrowDate: borrowDate,
-      returnDate: returnDate,
+      returnDate: effectiveReturnDate,
       durationType: durationType,
     );
 
@@ -377,7 +385,7 @@ class RequestProvider extends ChangeNotifier {
             equipmentId: equipmentId,
             equipmentName: equipmentName,
             requestedBorrowDate: borrowDate,
-            requestedReturnDate: returnDate,
+            requestedReturnDate: effectiveReturnDate,
             durationType: durationType,
             requestDate: now,
             status: RequestStatus.pending,
@@ -396,9 +404,9 @@ class RequestProvider extends ChangeNotifier {
         'requestedAt': now.millisecondsSinceEpoch,
         'borrower': borrowerName,
         'start': _dateOnly(borrowDate),
-        'end': _dateOnly(returnDate),
+        'end': _dateOnly(effectiveReturnDate),
         'startAt': borrowDate.toIso8601String(),
-        'endAt': returnDate.toIso8601String(),
+        'endAt': effectiveReturnDate.toIso8601String(),
         'durationType': durationType.name,
         'status': 'pending',
         'returnedOn': null,
@@ -413,7 +421,7 @@ class RequestProvider extends ChangeNotifier {
             equipmentId: equipmentId,
             equipmentName: equipmentName,
             requestedBorrowDate: borrowDate,
-            requestedReturnDate: returnDate,
+            requestedReturnDate: effectiveReturnDate,
             durationType: durationType,
             requestDate: now,
             status: RequestStatus.pending,
@@ -435,9 +443,10 @@ class RequestProvider extends ChangeNotifier {
     required DateTime returnDate,
     BorrowDurationType durationType = BorrowDurationType.days,
   }) async {
+    final effectiveReturnDate = _returnDateAtDueTime(returnDate, durationType);
     _validateLoanPeriod(
       borrowDate: borrowDate,
-      returnDate: returnDate,
+      returnDate: effectiveReturnDate,
       durationType: durationType,
     );
     if (equipment.length < 2) {
@@ -482,7 +491,7 @@ class RequestProvider extends ChangeNotifier {
               equipmentName: item.name,
               requestGroupId: groupId,
               requestedBorrowDate: borrowDate,
-              requestedReturnDate: returnDate,
+              requestedReturnDate: effectiveReturnDate,
               durationType: durationType,
               requestDate: now,
               status: RequestStatus.pending,
@@ -507,9 +516,9 @@ class RequestProvider extends ChangeNotifier {
           'requestedAt': now.millisecondsSinceEpoch,
           'borrower': borrowerName,
           'start': _dateOnly(borrowDate),
-          'end': _dateOnly(returnDate),
+          'end': _dateOnly(effectiveReturnDate),
           'startAt': borrowDate.toIso8601String(),
-          'endAt': returnDate.toIso8601String(),
+          'endAt': effectiveReturnDate.toIso8601String(),
           'durationType': durationType.name,
           'requestGroupId': groupId,
           'status': 'pending',
@@ -531,7 +540,7 @@ class RequestProvider extends ChangeNotifier {
             equipmentName: item.name,
             requestGroupId: groupId,
             requestedBorrowDate: borrowDate,
-            requestedReturnDate: returnDate,
+            requestedReturnDate: effectiveReturnDate,
             durationType: durationType,
             requestDate: now,
             status: RequestStatus.pending,
@@ -740,6 +749,19 @@ class RequestProvider extends ChangeNotifier {
       '${date.year.toString().padLeft(4, '0')}-'
       '${date.month.toString().padLeft(2, '0')}-'
       '${date.day.toString().padLeft(2, '0')}';
+
+  DateTime _returnDateAtDueTime(
+    DateTime returnDate,
+    BorrowDurationType durationType,
+  ) {
+    if (durationType == BorrowDurationType.hours) return returnDate;
+    return DateTime(
+      returnDate.year,
+      returnDate.month,
+      returnDate.day,
+      _dayBasedDueHour,
+    );
+  }
 
   DateTime _loanDateTime(
     Map<String, dynamic> data,

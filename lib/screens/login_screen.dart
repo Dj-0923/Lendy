@@ -249,10 +249,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                           height: .9,
                                         ),
                                       ),
+                                      SizedBox(height: 10 * scale),
                                       Text(
-                                        'Campus Access',
+                                        'Your Campus Lending Partner',
                                         style: GoogleFonts.inter(
-                                          fontSize: 30 * scale,
+                                          fontSize: 20 * scale,
                                           fontWeight: FontWeight.w400,
                                           color: Colors.white,
                                           height: 1.2,

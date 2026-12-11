@@ -7,6 +7,7 @@ import 'package:lendy/providers/auth_provider.dart';
 import 'package:lendy/providers/equipment_provider.dart';
 import 'package:lendy/providers/request_provider.dart';
 import 'package:lendy/screens/my_requests_screen.dart';
+import 'package:lendy/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -155,6 +156,13 @@ void main() {
     expect(find.text('Camera'), findsOneWidget);
     expect(find.textContaining('Request date:'), findsOneWidget);
     expect(find.text('Cancel request'), findsOneWidget);
+    final cancelButton = tester.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(const Key('request-cancel-button')),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(cancelButton.style!.backgroundColor!.resolve({}), AppColors.danger);
     expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
     expect(find.text('NEW'), findsOneWidget);
     await tester.tap(find.byKey(const Key('request-cancel-button')));
@@ -163,7 +171,7 @@ void main() {
     expect(find.byKey(const Key('cancel-request-dialog')), findsOneWidget);
     expect(find.byIcon(Icons.warning_amber_rounded), findsNothing);
     expect(find.widgetWithText(OutlinedButton, 'Keep request'), findsOneWidget);
-    expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.byType(FilledButton), findsNWidgets(2));
     expect(find.byKey(const Key('confirm-cancel-request')), findsOneWidget);
     await tester.tap(find.byKey(const Key('confirm-cancel-request')));
     await tester.pumpAndSettle();
