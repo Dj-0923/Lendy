@@ -35,15 +35,65 @@ class BorrowerAssistantScreen extends StatefulWidget {
 
 class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
   static var _requestSequence = 0;
+  static var _suggestionVisit = 0;
 
-  static const _suggestions = [
-    'Available items?',
-    'Camera to borrow?',
-    'Request status?',
-    'Next due date?',
-    'Due soon items?',
-    'Borrowed items today',
+  static const _tagalogSuggestions = [
+    'Anong equipment ang available?',
+    'May camera ba na pwedeng hiramin?',
+    'Paano mag-request ng equipment?',
+    'Kailan ang due date ng loan ko?',
+    'Saan ko makikita ang Pending requests?',
+    'Ano ang status ng loan ko?',
+    'Paano mag-check out ng approved item?',
+    'Paano gumagana ang return verification?',
+    'Saan ko makikita ang Loans History?',
+    'Saan ko makikita ang profile ko?',
+    'Paano baguhin ang notification settings?',
+    'Ano ang mga hiniram ko?',
   ];
+  static const _englishSuggestions = [
+    'What equipment is available?',
+    'Can I borrow a camera?',
+    'How can I borrow equipment?',
+    'When is my loan due?',
+    'Where do I find Pending requests?',
+    'What are my active loans?',
+    'How do I check out an approved item?',
+    'How does return verification work?',
+    'Where do I find Loan History?',
+    'Where can I find my profile?',
+    'How do I change notification settings?',
+    'What items have I borrowed?',
+  ];
+  static const _tagalogSuggestionCounts = [2, 4, 3, 5];
+
+  static List<String> _suggestionsForVisit() {
+    final visit = _suggestionVisit++;
+    final tagalogCount =
+        _tagalogSuggestionCounts[visit % _tagalogSuggestionCounts.length];
+    final englishCount = 6 - tagalogCount;
+    final suggestions = <String>[];
+    var tagalogIndex = 0;
+    var englishIndex = 0;
+    while (tagalogIndex < tagalogCount || englishIndex < englishCount) {
+      if (tagalogIndex < tagalogCount) {
+        suggestions.add(
+          _tagalogSuggestions[(visit + tagalogIndex) %
+              _tagalogSuggestions.length],
+        );
+        tagalogIndex++;
+      }
+      if (englishIndex < englishCount) {
+        suggestions.add(
+          _englishSuggestions[(visit + englishIndex * 2) %
+              _englishSuggestions.length],
+        );
+        englishIndex++;
+      }
+    }
+    return suggestions;
+  }
+
   static const _welcomeMessage = _AssistantMessage(
     text:
         'Hi, I\'m Fabii! You can ask me in English, Tagalog, or Taglish about Lendy equipment, your profile, or your own loans and requests. I will answer in English using information saved in Lendy and let you know when a detail is not available.',
@@ -52,12 +102,13 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
 
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
+  final List<String> _suggestions = _suggestionsForVisit();
   final List<_AssistantMessage> _messages = [_welcomeMessage];
   bool _sending = false;
   bool _waitingForClosedReply = false;
   bool _loadingConversation = false;
   bool _initializedUser = false;
-  bool _hasStartedConversation = false;
+  bool _showSuggestions = true;
   bool _initialQuestionQueued = false;
   String? _loadedUserId;
   int _loadGeneration = 0;
@@ -88,7 +139,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
     _loadedUserId = userId;
     _conversationGeneration++;
     _conversationStartedAt = null;
-    _hasStartedConversation = false;
+    _showSuggestions = true;
     _waitingForClosedReply = false;
     _messages
       ..clear()
@@ -123,9 +174,6 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
         return;
       }
       if (conversation != null) {
-        _hasStartedConversation = conversation.messages.any(
-          (message) => message.fromUser,
-        );
         _conversationStartedAt = conversation.startedAt;
         _messages
           ..clear()
@@ -223,7 +271,7 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
     setState(() {
       _conversationStartedAt ??= DateTime.now();
       startedAt = _conversationStartedAt!;
-      _hasStartedConversation = true;
+      _showSuggestions = false;
       _sending = true;
       _messages.add(
         _AssistantMessage(text: question, fromUser: true, requestId: requestId),
@@ -512,11 +560,13 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
 
     _conversationGeneration++;
     _conversationStartedAt = null;
-    _hasStartedConversation = false;
     _messages
       ..clear()
       ..add(_welcomeMessage);
-    setState(() => _sending = false);
+    setState(() {
+      _sending = false;
+      _showSuggestions = true;
+    });
     if (userId != null) {
       await _clearConversation(userId);
     }
@@ -776,25 +826,33 @@ class _BorrowerAssistantScreenState extends State<BorrowerAssistantScreen> {
               ],
             ),
           ),
-          if (!_hasStartedConversation && !_sending && !_loadingConversation)
+          if (_showSuggestions && !_sending && !_loadingConversation)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
               child: SizedBox(
                 height: 40,
-                child: ListView.separated(
+                child: SingleChildScrollView(
                   key: const Key('assistant-suggestions-list'),
                   scrollDirection: Axis.horizontal,
-                  itemCount: _suggestions.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final suggestion = _suggestions[index];
-                    return ActionChip(
-                      key: ValueKey('assistant-suggestion-$suggestion'),
-                      visualDensity: VisualDensity.compact,
-                      label: Text(suggestion),
-                      onPressed: () => _sendQuestion(suggestion),
-                    );
-                  },
+                  child: Row(
+                    children: [
+                      for (
+                        var index = 0;
+                        index < _suggestions.length;
+                        index++
+                      ) ...[
+                        if (index > 0) const SizedBox(width: 8),
+                        ActionChip(
+                          key: ValueKey(
+                            'assistant-suggestion-${_suggestions[index]}',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          label: Text(_suggestions[index]),
+                          onPressed: () => _sendQuestion(_suggestions[index]),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),

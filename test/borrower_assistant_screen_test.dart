@@ -574,7 +574,7 @@ void main() {
   testWidgets('suggested questions rotate each time the assistant opens', (
     tester,
   ) async {
-    const supportedQuestions = {
+    const tagalogQuestions = {
       'Anong equipment ang available?',
       'May camera ba na pwedeng hiramin?',
       'Paano mag-request ng equipment?',
@@ -588,6 +588,21 @@ void main() {
       'Paano baguhin ang notification settings?',
       'Ano ang mga hiniram ko?',
     };
+    const englishQuestions = {
+      'What equipment is available?',
+      'Can I borrow a camera?',
+      'How can I borrow equipment?',
+      'When is my loan due?',
+      'Where do I find Pending requests?',
+      'What are my active loans?',
+      'How do I check out an approved item?',
+      'How does return verification work?',
+      'Where do I find Loan History?',
+      'Where can I find my profile?',
+      'How do I change notification settings?',
+      'What items have I borrowed?',
+    };
+    const supportedQuestions = {...tagalogQuestions, ...englishQuestions};
 
     var openCount = 0;
     Widget buildAssistant() => MultiProvider(
@@ -613,14 +628,25 @@ void main() {
     await tester.pumpWidget(buildAssistant());
     await tester.pumpAndSettle();
     final firstVisit = visibleQuestions();
-    expect(firstVisit, isNotEmpty);
+    expect(firstVisit, hasLength(6));
     expect(supportedQuestions.containsAll(firstVisit), isTrue);
+    expect(firstVisit.any(tagalogQuestions.contains), isTrue);
+    expect(firstVisit.any(englishQuestions.contains), isTrue);
+    final firstTagalogCount = firstVisit
+        .where(tagalogQuestions.contains)
+        .length;
 
     await tester.pumpWidget(buildAssistant());
     await tester.pumpAndSettle();
     final secondVisit = visibleQuestions();
-    expect(secondVisit, isNotEmpty);
+    expect(secondVisit, hasLength(6));
     expect(supportedQuestions.containsAll(secondVisit), isTrue);
+    expect(secondVisit.any(tagalogQuestions.contains), isTrue);
+    expect(secondVisit.any(englishQuestions.contains), isTrue);
+    final secondTagalogCount = secondVisit
+        .where(tagalogQuestions.contains)
+        .length;
+    expect(secondTagalogCount, isNot(firstTagalogCount));
     expect(secondVisit, isNot(firstVisit));
   });
 
