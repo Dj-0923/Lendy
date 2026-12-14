@@ -19,7 +19,7 @@ class NotificationSettingsScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const SimpleHeader(title: 'Notification'),
+          const SimpleHeader(title: 'Notification', compact: true),
           Expanded(
             child: ResponsiveContent(
               child: ListView(

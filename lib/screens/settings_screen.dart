@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/responsive_layout.dart';
+import '../utils/simple_page_route.dart';
 import '../widgets/simple_header.dart';
 import '../widgets/settings_tile.dart';
 import '../widgets/app_notice.dart';
@@ -41,7 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        _noTransitionRoute<void>(
+                        simpleNoTransitionRoute<void>(
                           (_) => const NotificationSettingsScreen(),
                         ),
                       );
@@ -54,7 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        _noTransitionRoute<void>(
+                        simpleNoTransitionRoute<void>(
                           (_) => const AccountInfoScreen(),
                         ),
                       );
@@ -68,7 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        _noTransitionRoute<void>(
+                        simpleNoTransitionRoute<void>(
                           (_) => const ChangePasswordScreen(),
                         ),
                       );
@@ -81,7 +82,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        _noTransitionRoute<void>((_) => const AboutScreen()),
+                        simpleNoTransitionRoute<void>(
+                          (_) => const AboutScreen(),
+                        ),
                       );
                     },
                   ),
@@ -212,11 +215,4 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
   }
-
-  Route<T> _noTransitionRoute<T>(WidgetBuilder builder) => PageRouteBuilder<T>(
-    transitionDuration: Duration.zero,
-    reverseTransitionDuration: Duration.zero,
-    pageBuilder: (context, _, _) => builder(context),
-    transitionsBuilder: (_, _, _, child) => child,
-  );
 }

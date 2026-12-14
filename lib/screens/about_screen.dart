@@ -12,7 +12,7 @@ class AboutScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const SimpleHeader(title: 'About Lendy'),
+          const SimpleHeader(title: 'About Lendy', compact: true),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),

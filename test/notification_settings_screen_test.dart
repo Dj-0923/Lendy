@@ -18,6 +18,7 @@ void main() {
       ),
     );
 
+    expect(tester.getSize(find.byKey(const Key('simple-header'))).height, 72);
     expect(
       find.byKey(const Key('notification-preference-status')),
       findsNothing,

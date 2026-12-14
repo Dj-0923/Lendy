@@ -120,7 +120,7 @@ class ProfileScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.push(
                   context,
-                  simpleFadeRoute<void>((_) => const SettingsScreen()),
+                  simpleNoTransitionRoute<void>((_) => const SettingsScreen()),
                 );
               },
               icon: const Icon(Icons.settings_outlined, color: Colors.white),

@@ -133,7 +133,7 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const SimpleHeader(title: 'Account Info'),
+          const SimpleHeader(title: 'Account Info', compact: true),
           Expanded(
             child: ResponsiveContent(
               maxWidth: 620,

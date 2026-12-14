@@ -90,7 +90,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          const SimpleHeader(title: 'Password'),
+          const SimpleHeader(title: 'Password', compact: true),
           Expanded(
             child: ResponsiveContent(
               maxWidth: 620,

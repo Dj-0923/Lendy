@@ -10,6 +10,23 @@ import 'package:lendy/screens/profile_screen.dart';
 import 'package:lendy/theme/app_colors.dart';
 import 'package:provider/provider.dart';
 
+class _TestNavigatorObserver extends NavigatorObserver {
+  Route<dynamic>? pushedRoute;
+  Route<dynamic>? poppedRoute;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    pushedRoute = route;
+    super.didPush(route, previousRoute);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    poppedRoute = route;
+    super.didPop(route, previousRoute);
+  }
+}
+
 void main() {
   late EquipmentProvider equipment;
 
@@ -28,7 +45,11 @@ void main() {
     );
   });
 
-  Future<void> pumpProfile(WidgetTester tester, AuthProvider auth) async {
+  Future<void> pumpProfile(
+    WidgetTester tester,
+    AuthProvider auth, {
+    NavigatorObserver? navigatorObserver,
+  }) async {
     equipment = EquipmentProvider();
     final requests = RequestProvider(equipment);
 
@@ -39,7 +60,10 @@ void main() {
           ChangeNotifierProvider.value(value: equipment),
           ChangeNotifierProvider.value(value: requests),
         ],
-        child: const MaterialApp(home: ProfileScreen()),
+        child: MaterialApp(
+          home: const ProfileScreen(),
+          navigatorObservers: [?navigatorObserver],
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -110,6 +134,28 @@ void main() {
     expect(find.text('Gender'), findsOneWidget);
     expect(find.text('BSIT'), findsOneWidget);
     expect(find.text('Department'), findsNothing);
+  });
+
+  testWidgets('Profile Settings opens and closes without page animation', (
+    tester,
+  ) async {
+    final auth = await loginStudent(tester);
+    final navigatorObserver = _TestNavigatorObserver();
+    await pumpProfile(tester, auth, navigatorObserver: navigatorObserver);
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pump();
+
+    expect(find.text('Settings'), findsOneWidget);
+    final settingsRoute = navigatorObserver.pushedRoute! as PageRoute<dynamic>;
+    expect(settingsRoute.transitionDuration, Duration.zero);
+    expect(settingsRoute.reverseTransitionDuration, Duration.zero);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pump();
+
+    expect(find.text('Profile'), findsOneWidget);
+    expect(navigatorObserver.poppedRoute, same(settingsRoute));
   });
 
   testWidgets('Recent Borrowings shows cancelled requests', (tester) async {
