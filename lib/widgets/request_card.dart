@@ -274,10 +274,6 @@ class RequestCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isUnread) ...[
-                  const _NewRequestBadge(),
-                  const SizedBox(width: 8),
-                ],
                 StatusBadge(style: requestStatusStyle(request.status)),
               ],
             ),
@@ -399,29 +395,6 @@ class _DateDetail extends StatelessWidget {
   }
 }
 
-class _NewRequestBadge extends StatelessWidget {
-  const _NewRequestBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: const Text(
-        'NEW',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 10,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-}
-
 class GroupedRequestCard extends StatelessWidget {
   const GroupedRequestCard({
     super.key,
@@ -522,10 +495,6 @@ class GroupedRequestCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (isUnread) ...[
-                  const _NewRequestBadge(),
-                  const SizedBox(width: 8),
-                ],
                 StatusBadge(style: requestStatusStyle(request.status)),
               ],
             ),

@@ -56,7 +56,6 @@ class NotificationProvider extends ChangeNotifier {
     'reservation_cancelled',
     'return_rejected',
     'returned',
-    'checkout',
     'due_now',
     'due_reminder',
     'due_today',

@@ -113,7 +113,7 @@ void main() {
     );
 
     expect(notifications.unreadAdminChatCount, 2);
-    expect(notifications.unseenLoanUpdateCount, 2);
+    expect(notifications.unseenLoanUpdateCount, 1);
     expect(notifications.unreadCount, 3);
   });
 
@@ -134,7 +134,7 @@ void main() {
       notifications.setActivePage('loans');
       await notifications.markNotificationPageSeen();
       expect(notifications.unreadAdminChatCount, 1);
-      expect(notifications.unseenLoanUpdateCount, 2);
+      expect(notifications.unseenLoanUpdateCount, 1);
 
       notifications.setActivePage('messages');
       await notifications.markAdminChatNotificationsRead();
@@ -217,7 +217,7 @@ void main() {
   );
 
   test(
-    'notification page excludes chat replies and keeps them unread',
+    'notification page excludes chat notifications and keeps them unread',
     () async {
       final notifications = NotificationProvider();
       addTearDown(notifications.dispose);
@@ -246,9 +246,10 @@ void main() {
 
       expect(
         notifications.notificationPageNotifications.map((item) => item.type),
-        containsAll(['checkout', 'approved', 'due_reminder', 'due_now']),
+        isNot(contains('checkout')),
       );
-      expect(notifications.notificationPageNotifications, hasLength(4));
+      expect(notifications.notificationPageNotifications, hasLength(3));
+      expect(notifications.unreadAdminChatCount, 2);
 
       await notifications.markNotificationPageSeen();
       expect(notifications.unseenLoanUpdateCount, 0);
@@ -261,9 +262,9 @@ void main() {
       expect(notifications.unreadCount, 6);
 
       await notifications.markNotificationPageRead();
-      expect(notifications.unreadAdminChatCount, 1);
+      expect(notifications.unreadAdminChatCount, 2);
       expect(notifications.unseenLoanUpdateCount, 0);
-      expect(notifications.unreadCount, 2);
+      expect(notifications.unreadCount, 3);
     },
   );
 
@@ -291,7 +292,7 @@ void main() {
     await notifications.markAssistantNotificationsRead();
 
     expect(notifications.unreadAdminChatCount, 2);
-    expect(notifications.unseenLoanUpdateCount, 2);
+    expect(notifications.unseenLoanUpdateCount, 1);
 
     await notifications.markAdminChatNotificationsRead();
     expect(notifications.unreadAdminChatCount, 0);

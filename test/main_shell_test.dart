@@ -288,6 +288,7 @@ void main() {
     await tester.tap(find.text('Loans').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
     await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
     await tester.pumpAndSettle();
 
@@ -299,6 +300,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cancel request'), findsOneWidget);
     expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
+    expect(find.text('NEW'), findsNothing);
   });
 
   testWidgets('Loan notifications alone do not add a separate nav badge', (
@@ -340,7 +342,7 @@ void main() {
     expect(notifications.unseenLoanUpdateCount, 0);
   });
 
-  testWidgets('Loans nav badge counts unread tab items, not due reminders', (
+  testWidgets('Loans badge counts unread tab items, not due reminders', (
     tester,
   ) async {
     const userId = 'due-user';
@@ -382,11 +384,11 @@ void main() {
       find.descendant(of: badge, matching: find.text('3')),
       findsOneWidget,
     );
-    expect(requests.overdueCount(userId), 0);
 
     await tester.tap(find.text('Loans').last);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
     await tester.tap(find.byKey(const Key('loans-tab-chip-borrowed')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('loans-tab-badge-borrowed')), findsOneWidget);
@@ -399,6 +401,7 @@ void main() {
     await tester.tap(find.text('Loans').last);
     await tester.pumpAndSettle();
     expect(find.text('Nothing here yet.'), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
   });
 
   testWidgets('Messages shows admin reply count and clears it when opened', (
@@ -495,6 +498,10 @@ void main() {
       'Admin replied to your chat.',
       type: 'admin_chat_reply',
     );
+    notifications.addNotification(
+      'The Camera was successfully checked out by Test Borrower.',
+      type: 'checkout',
+    );
     await tester.pump();
 
     await tester.tap(find.byKey(const Key('dashboard-notifications')));
@@ -502,7 +509,12 @@ void main() {
 
     expect(find.text('Request approved'), findsOneWidget);
     expect(find.text('Admin replied to your chat.'), findsNothing);
-    expect(notifications.unreadCount, 2);
+    expect(
+      find.text('The Camera was successfully checked out by Test Borrower.'),
+      findsNothing,
+    );
+    expect(notifications.unreadCount, 3);
+    expect(notifications.unreadAdminChatCount, 2);
     expect(notifications.unseenLoanUpdateCount, 0);
     expect(notifications.notificationPageNotifications.single.isSeen, isTrue);
     expect(notifications.notificationPageNotifications.single.isRead, isFalse);
@@ -510,8 +522,8 @@ void main() {
     await tester.tap(find.text('Request approved'));
     await tester.pumpAndSettle();
 
-    expect(notifications.unreadCount, 1);
-    expect(notifications.unreadAdminChatCount, 1);
+    expect(notifications.unreadCount, 2);
+    expect(notifications.unreadAdminChatCount, 2);
   });
 
   testWidgets('Notifications back button returns to Home', (tester) async {

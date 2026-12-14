@@ -12,93 +12,101 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets(
-    'loan tab updates stay highlighted until leaving the tab',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final user = UserModel(
-        id: 'unread-borrower',
-        fullName: 'Test Borrower',
-        email: 'borrower@example.com',
-        role: UserRole.student,
-        idNumber: '12345',
-      );
-      final auth = AuthProvider.forTesting(currentUser: user);
-      final equipment = EquipmentProvider(
-        initialEquipment: [
-          EquipmentModel(
-            id: 'camera-1',
-            name: 'Camera',
-            category: EquipmentCategory.camera,
-            location: 'Media Room',
-            status: EquipmentStatus.available,
-          ),
-          EquipmentModel(
-            id: 'projector-1',
-            name: 'Projector',
-            category: EquipmentCategory.projector,
-            location: 'AV Room',
-            status: EquipmentStatus.available,
-          ),
-        ],
-      );
-      final requests = RequestProvider(equipment);
-      addTearDown(auth.dispose);
-      addTearDown(equipment.dispose);
-      addTearDown(requests.dispose);
-
-      Future<void> submit(String equipmentId, String equipmentName) =>
-          requests.submitRequest(
-            userId: user.id,
-            equipmentId: equipmentId,
-            equipmentName: equipmentName,
-            borrowerName: user.fullName,
-            borrowDate: DateTime.now(),
-            returnDate: DateTime.now().add(const Duration(days: 2)),
-          );
-
-      await submit('camera-1', 'Camera');
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider.value(value: auth),
-            ChangeNotifierProvider.value(value: equipment),
-            ChangeNotifierProvider.value(value: requests),
-          ],
-          child: MaterialApp(home: MyRequestsScreen(onBackTap: () {})),
+  testWidgets('loan updates retain highlights without showing the NEW badge', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final user = UserModel(
+      id: 'unread-borrower',
+      fullName: 'Test Borrower',
+      email: 'borrower@example.com',
+      role: UserRole.student,
+      idNumber: '12345',
+    );
+    final auth = AuthProvider.forTesting(currentUser: user);
+    final equipment = EquipmentProvider(
+      initialEquipment: [
+        EquipmentModel(
+          id: 'camera-1',
+          name: 'Camera',
+          category: EquipmentCategory.camera,
+          location: 'Media Room',
+          status: EquipmentStatus.available,
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
-      expect(find.text('NEW'), findsOneWidget);
+        EquipmentModel(
+          id: 'projector-1',
+          name: 'Projector',
+          category: EquipmentCategory.projector,
+          location: 'AV Room',
+          status: EquipmentStatus.available,
+        ),
+      ],
+    );
+    final requests = RequestProvider(equipment);
+    addTearDown(auth.dispose);
+    addTearDown(equipment.dispose);
+    addTearDown(requests.dispose);
 
-      await submit('projector-1', 'Projector');
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<Text>(find.byKey(const Key('loans-tab-badge-pending')))
-            .data,
-        '2',
-      );
-      expect(find.text('NEW'), findsNWidgets(2));
+    Future<void> submit(String equipmentId, String equipmentName) =>
+        requests.submitRequest(
+          userId: user.id,
+          equipmentId: equipmentId,
+          equipmentName: equipmentName,
+          borrowerName: user.fullName,
+          borrowDate: DateTime.now(),
+          returnDate: DateTime.now().add(const Duration(days: 2)),
+        );
 
-      final chipRect = tester.getRect(
-        find.byKey(const Key('loans-tab-chip-pending')),
-      );
-      final badgeRect = tester.getRect(
-        find.byKey(const Key('loans-tab-badge-container-pending')),
-      );
-      expect(badgeRect.right, closeTo(chipRect.right, 1));
-      expect(badgeRect.center.dy, closeTo(chipRect.top, 1));
+    await submit('camera-1', 'Camera');
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider.value(value: equipment),
+          ChangeNotifierProvider.value(value: requests),
+        ],
+        child: MaterialApp(home: MyRequestsScreen(onBackTap: () {})),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
+    expect(
+      find.byWidgetPredicate((widget) {
+        if (widget is! Container) return false;
+        final decoration = widget.decoration;
+        return decoration is BoxDecoration &&
+            decoration.color == const Color(0xFFE6F3F1);
+      }),
+      findsOneWidget,
+    );
 
-      await tester.tap(find.byKey(const Key('loans-tab-chip-approved')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('loans-tab-chip-pending')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
-      expect(find.text('NEW'), findsNothing);
-    },
-  );
+    await submit('projector-1', 'Projector');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Text>(find.byKey(const Key('loans-tab-badge-pending')))
+          .data,
+      '2',
+    );
+    expect(find.text('NEW'), findsNothing);
+
+    final chipRect = tester.getRect(
+      find.byKey(const Key('loans-tab-chip-pending')),
+    );
+    final badgeRect = tester.getRect(
+      find.byKey(const Key('loans-tab-badge-container-pending')),
+    );
+    expect(badgeRect.right, closeTo(chipRect.right, 1));
+    expect(badgeRect.center.dy, closeTo(chipRect.top, 1));
+
+    await tester.tap(find.byKey(const Key('loans-tab-chip-approved')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('loans-tab-chip-pending')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('loans-tab-badge-pending')), findsNothing);
+    expect(find.text('NEW'), findsNothing);
+  });
 
   testWidgets('Loans tabs follow the request, checkout, and return flow', (
     tester,
@@ -164,7 +172,7 @@ void main() {
     );
     expect(cancelButton.style!.backgroundColor!.resolve({}), AppColors.danger);
     expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
     await tester.tap(find.byKey(const Key('request-cancel-button')));
     await tester.pumpAndSettle();
     expect(find.text('Cancel request?'), findsOneWidget);
@@ -195,7 +203,7 @@ void main() {
     await tester.tap(find.text('Approved'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('loans-tab-badge-approved')), findsOneWidget);
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
     expect(find.text('Check Out'), findsOneWidget);
     await tester.tap(find.text('Check Out'));
     await tester.pumpAndSettle();
@@ -217,7 +225,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('loans-tab-badge-pending')), findsOneWidget);
-    expect(find.text('NEW'), findsOneWidget);
+    expect(find.text('NEW'), findsNothing);
     expect(find.textContaining('Return Verification Pending'), findsOneWidget);
     expect(
       find.text('Your return is waiting for admin verification.'),
