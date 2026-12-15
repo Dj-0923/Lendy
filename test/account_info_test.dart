@@ -262,6 +262,8 @@ void main() {
       expect(yearRect.left, lessThan(blockRect.left));
       expect(yearRect.top, blockRect.top);
 
+      await tester.ensureVisible(yearLevel);
+      await tester.pumpAndSettle();
       await tester.tap(yearLevel);
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNWidgets(5));
@@ -342,7 +344,12 @@ void main() {
     ) async {
       await pumpScreen(tester);
 
-      for (final hint in ['e.g. Juan Dela Cruz', 'e.g. dhie@gmail.com']) {
+      for (final hint in [
+        'e.g. Juan',
+        'e.g. Santos',
+        'e.g. Dela Cruz',
+        'e.g. dhie@gmail.com',
+      ]) {
         expect(
           tester.getRect(fieldWithHint(hint)).height,
           PlainTextField.fieldHeight,
@@ -365,7 +372,7 @@ void main() {
     });
 
     // Two things at once: the gender field must be exactly as tall as the
-    // "Full name" field above it, and it must keep the same position and size
+    // name fields above it, and it must keep the same position and size
     // after each of the three choices is tapped.
     testWidgets('gender field matches the text field design and never moves', (
       tester,
@@ -373,11 +380,11 @@ void main() {
       await pumpScreen(tester);
 
       final genderRect = tester.getRect(genderBorder);
-      final fullNameRect = tester.getRect(fieldWithHint('e.g. Juan Dela Cruz'));
+      final nameRect = tester.getRect(fieldWithHint('e.g. Dela Cruz'));
 
       expect(
         genderRect.height,
-        fullNameRect.height,
+        nameRect.height,
         reason: 'gender field must be the same height as the text fields',
       );
 

@@ -22,7 +22,9 @@ class AccountInfoScreen extends StatefulWidget {
 
 class _AccountInfoScreenState extends State<AccountInfoScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _fullNameController;
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _middleNameController;
+  late final TextEditingController _lastNameController;
   late final TextEditingController _emailController;
   bool _isLoading = false;
 
@@ -56,7 +58,9 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
   void initState() {
     super.initState();
     final user = context.read<AuthProvider>().currentUser;
-    _fullNameController = TextEditingController(text: user?.fullName ?? '');
+    _firstNameController = TextEditingController(text: user?.firstName ?? '');
+    _middleNameController = TextEditingController(text: user?.middleName ?? '');
+    _lastNameController = TextEditingController(text: user?.lastName ?? '');
     _emailController = TextEditingController(text: user?.email ?? '');
     if (user?.role == UserRole.faculty) {
       _selectedFacultyCollege = facultyCollegeFor(user?.college);
@@ -74,7 +78,9 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
 
   @override
   void dispose() {
-    _fullNameController.dispose();
+    _firstNameController.dispose();
+    _middleNameController.dispose();
+    _lastNameController.dispose();
     _emailController.dispose();
     super.dispose();
   }
@@ -98,7 +104,9 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
     final isFaculty =
         context.read<AuthProvider>().currentUser?.role == UserRole.faculty;
     final error = await context.read<AuthProvider>().updateProfile(
-      fullName: _fullNameController.text,
+      firstName: _firstNameController.text,
+      middleName: _middleNameController.text,
+      lastName: _lastNameController.text,
       email: _emailController.text,
       gender: _selectedGender,
       college: isFaculty
@@ -145,10 +153,23 @@ class _AccountInfoScreenState extends State<AccountInfoScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       PlainTextField(
-                        label: 'Full  name',
-                        hint: 'e.g. Juan Dela Cruz',
-                        controller: _fullNameController,
-                        validator: (v) => _required(v, 'Full name'),
+                        label: 'First name',
+                        hint: 'e.g. Juan',
+                        controller: _firstNameController,
+                        validator: (v) => _required(v, 'First name'),
+                      ),
+                      const SizedBox(height: 16),
+                      PlainTextField(
+                        label: 'Middle name (optional)',
+                        hint: 'e.g. Santos',
+                        controller: _middleNameController,
+                      ),
+                      const SizedBox(height: 16),
+                      PlainTextField(
+                        label: 'Last name',
+                        hint: 'e.g. Dela Cruz',
+                        controller: _lastNameController,
+                        validator: (v) => _required(v, 'Last name'),
                       ),
                       const SizedBox(height: 16),
                       PlainDropdownField<String>(

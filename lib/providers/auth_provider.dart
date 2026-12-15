@@ -589,7 +589,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<String?> updateProfile({
-    required String fullName,
+    required String firstName,
+    required String middleName,
+    required String lastName,
     required String email,
     String? gender,
     String? college,
@@ -599,8 +601,16 @@ class AuthProvider extends ChangeNotifier {
     if (_currentUser == null) return 'No user is currently logged in.';
 
     if (_forTesting) {
+      final normalizedName = [
+        firstName.trim(),
+        middleName.trim(),
+        lastName.trim(),
+      ].where((part) => part.isNotEmpty).join(' ');
       _currentUser!
-        ..fullName = fullName.trim()
+        ..fullName = normalizedName
+        ..firstName = firstName.trim()
+        ..middleName = middleName.trim()
+        ..lastName = lastName.trim()
         ..email = email.trim()
         ..gender = gender
         ..college = college
@@ -614,7 +624,11 @@ class AuthProvider extends ChangeNotifier {
     if (user == null) return 'No user is currently logged in.';
 
     try {
-      final normalizedName = fullName.trim();
+      final normalizedName = [
+        firstName.trim(),
+        middleName.trim(),
+        lastName.trim(),
+      ].where((part) => part.isNotEmpty).join(' ');
       final normalizedEmail = email.trim().toLowerCase();
       if (normalizedEmail != user.email?.toLowerCase()) {
         await user.verifyBeforeUpdateEmail(normalizedEmail);
@@ -622,11 +636,9 @@ class AuthProvider extends ChangeNotifier {
 
       await _firestore!.collection('accounts').doc(user.uid).update({
         'name': normalizedName,
-        if (normalizedName != _currentUser!.fullName) ...{
-          'firstName': FieldValue.delete(),
-          'middleName': FieldValue.delete(),
-          'lastName': FieldValue.delete(),
-        },
+        'firstName': firstName.trim(),
+        'middleName': middleName.trim(),
+        'lastName': lastName.trim(),
         'gender': gender,
         'college': college,
         'course': college ?? '',
@@ -636,6 +648,9 @@ class AuthProvider extends ChangeNotifier {
       });
       _currentUser!
         ..fullName = normalizedName
+        ..firstName = firstName.trim()
+        ..middleName = middleName.trim()
+        ..lastName = lastName.trim()
         ..gender = gender
         ..college = college
         ..yearLevel = yearLevel

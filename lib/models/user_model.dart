@@ -17,6 +17,9 @@ extension UserRoleX on UserRole {
 class UserModel {
   final String id;
   String fullName; // editable via Account Info
+  String firstName;
+  String middleName;
+  String lastName;
   String email; // editable via Account Info
   final UserRole role;
   final String idNumber;
@@ -34,6 +37,9 @@ class UserModel {
   UserModel({
     required this.id,
     required this.fullName,
+    this.firstName = '',
+    this.middleName = '',
+    this.lastName = '',
     required this.email,
     required this.role,
     required this.idNumber,
@@ -50,9 +56,19 @@ class UserModel {
     required String id,
     required Map<String, dynamic> data,
   }) {
+    final fullName = data['name'] as String? ?? '';
+    final splitName = _splitFullName(
+      fullName,
+      firstName: data['firstName'] as String?,
+      middleName: data['middleName'] as String?,
+      lastName: data['lastName'] as String?,
+    );
     return UserModel(
       id: id,
-      fullName: data['name'] as String? ?? '',
+      fullName: fullName,
+      firstName: splitName.$1,
+      middleName: splitName.$2,
+      lastName: splitName.$3,
       email: data['email'] as String? ?? '',
       role: data['role'] == UserRole.faculty.name
           ? UserRole.faculty
@@ -65,6 +81,36 @@ class UserModel {
       block: data['block'] as String?,
       gender: data['gender'] as String?,
       profileImageBytes: _decodeProfileImage(data['profileImage']),
+    );
+  }
+
+  static (String, String, String) _splitFullName(
+    String fullName, {
+    String? firstName,
+    String? middleName,
+    String? lastName,
+  }) {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (firstName?.trim().isNotEmpty == true ||
+        middleName?.trim().isNotEmpty == true ||
+        lastName?.trim().isNotEmpty == true) {
+      return (
+        firstName?.trim() ?? '',
+        middleName?.trim() ?? '',
+        lastName?.trim() ?? '',
+      );
+    }
+    if (parts.isEmpty) return ('', '', '');
+    if (parts.length == 1) return (parts.first, '', '');
+    if (parts.length == 2) return (parts.first, '', parts.last);
+    return (
+      parts.first,
+      parts.sublist(1, parts.length - 1).join(' '),
+      parts.last,
     );
   }
 
